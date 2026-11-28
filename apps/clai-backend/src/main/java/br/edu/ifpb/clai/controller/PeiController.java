@@ -3,9 +3,14 @@ package br.edu.ifpb.clai.controller;
 import br.edu.ifpb.clai.model.dto.PeiRequest;
 import br.edu.ifpb.clai.model.dto.PeiResponse;
 import br.edu.ifpb.clai.model.dto.PeiUpdateStatusRequest;
+import br.edu.ifpb.clai.model.dto.PeaRequest;
+import br.edu.ifpb.clai.model.dto.PeaResponse;
+import br.edu.ifpb.clai.model.dto.PeaUpdateRequest;
+import br.edu.ifpb.clai.service.PeaDisciplinaService;
 import br.edu.ifpb.clai.service.PeiService;
 import jakarta.validation.Valid;
 import java.net.URI;
+import java.util.List;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,9 +28,11 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class PeiController {
 
     private final PeiService peiService;
+    private final PeaDisciplinaService peaDisciplinaService;
 
-    public PeiController(PeiService peiService) {
+    public PeiController(PeiService peiService, PeaDisciplinaService peaDisciplinaService) {
         this.peiService = peiService;
+        this.peaDisciplinaService = peaDisciplinaService;
     }
 
     @PostMapping
@@ -51,5 +58,30 @@ public class PeiController {
             @RequestBody @Valid PeiUpdateStatusRequest request) {
         PeiResponse response = peiService.atualizarStatus(id, request);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/peas")
+    public ResponseEntity<PeaResponse> adicionarPea(
+            @PathVariable Long id,
+            @RequestBody @Valid PeaRequest request,
+            UriComponentsBuilder uriBuilder) {
+        PeaResponse response = peaDisciplinaService.adicionar(id, request);
+        URI uri = uriBuilder.path("/peis/{peiId}/peas/{peaId}")
+                .buildAndExpand(id, response.id())
+                .toUri();
+        return ResponseEntity.created(uri).body(response);
+    }
+
+    @GetMapping("/{id}/peas")
+    public ResponseEntity<List<PeaResponse>> listarPeas(@PathVariable Long id) {
+        return ResponseEntity.ok(peaDisciplinaService.listarPorPei(id));
+    }
+
+    @PutMapping("/{id}/peas/{peaId}")
+    public ResponseEntity<PeaResponse> atualizarPea(
+            @PathVariable Long id,
+            @PathVariable Long peaId,
+            @RequestBody @Valid PeaUpdateRequest request) {
+        return ResponseEntity.ok(peaDisciplinaService.atualizar(id, peaId, request));
     }
 }
