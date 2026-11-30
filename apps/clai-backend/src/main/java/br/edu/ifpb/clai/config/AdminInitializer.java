@@ -3,6 +3,7 @@ package br.edu.ifpb.clai.config;
 import br.edu.ifpb.clai.model.Usuario;
 import br.edu.ifpb.clai.repository.RoleRepository;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,8 +45,18 @@ public class AdminInitializer implements ApplicationRunner {
         }
 
         String emailNormalizado = adminEmail.trim();
-        if (usuarioRepository.findByEmail(emailNormalizado).isPresent()) {
-            log.debug("Usuário administrador inicial já cadastrado.");
+        Optional<Usuario> existenteOpt = usuarioRepository.findByEmail(emailNormalizado);
+        if (existenteOpt.isPresent()) {
+            Usuario existente = existenteOpt.get();
+            if (existente.getRoles().isEmpty()) {
+                roleRepository.findByNome(ROLE_ADMIN).ifPresent(role -> {
+                    existente.adicionarRole(role);
+                    usuarioRepository.save(existente);
+                    log.info("Role ROLE_ADMIN vinculada ao administrador inicial já existente.");
+                });
+            } else {
+                log.debug("Usuário administrador inicial já cadastrado.");
+            }
             return;
         }
 

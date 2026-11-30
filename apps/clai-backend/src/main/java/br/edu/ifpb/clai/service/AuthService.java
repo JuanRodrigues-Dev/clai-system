@@ -1,5 +1,6 @@
 package br.edu.ifpb.clai.service;
 
+import br.edu.ifpb.clai.model.RefreshToken;
 import br.edu.ifpb.clai.model.Role;
 import br.edu.ifpb.clai.model.Usuario;
 import br.edu.ifpb.clai.model.dto.LoginRequest;
@@ -8,6 +9,7 @@ import br.edu.ifpb.clai.model.dto.UsuarioMeResponse;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,19 +24,30 @@ public class AuthService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final String hashFicticio;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService) {
+        this(usuarioRepository, passwordEncoder, jwtService, null);
+    }
+
+    @Autowired
+    public AuthService(
+            UsuarioRepository usuarioRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            @Autowired(required = false) RefreshTokenService refreshTokenService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
         this.hashFicticio = passwordEncoder.encode(SENHA_FICTICIA);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public TokenResponse autenticar(LoginRequest request) {
         if (request == null
                 || request.email() == null
@@ -58,6 +71,37 @@ public class AuthService {
         }
 
         Usuario usuario = usuarioOpt.get();
+        carregarRolesSeNecessario(usuario);
+
+        String token = jwtService.gerarToken(usuario);
+        String refreshToken = null;
+        if (refreshTokenService != null && usuario.getId() != null) {
+            refreshToken = refreshTokenService.emitir(usuario).getToken();
+        }
+        return new TokenResponse(token, refreshToken);
+    }
+
+    @Transactional
+    public TokenResponse renovarComRefreshToken(String refreshTokenValor) {
+        if (refreshTokenService == null) {
+            throw new CredenciaisInvalidasException();
+        }
+        RefreshToken novoRefresh = refreshTokenService.validarERotacionar(refreshTokenValor);
+        Usuario usuario = novoRefresh.getUsuario();
+        carregarRolesSeNecessario(usuario);
+
+        String novoAccessToken = jwtService.gerarToken(usuario);
+        return new TokenResponse(novoAccessToken, novoRefresh.getToken());
+    }
+
+    @Transactional
+    public void encerrarSessao(String refreshTokenValor) {
+        if (refreshTokenService != null) {
+            refreshTokenService.revogar(refreshTokenValor);
+        }
+    }
+
+    private void carregarRolesSeNecessario(Usuario usuario) {
         if (usuario.getRoles().isEmpty() && usuario.getId() != null) {
             List<String> rolesBanco = usuarioRepository.findRoleNamesByUsuarioId(usuario.getId());
             if (rolesBanco != null && !rolesBanco.isEmpty()) {
@@ -66,9 +110,6 @@ public class AuthService {
                         .toList());
             }
         }
-
-        String token = jwtService.gerarToken(usuario);
-        return new TokenResponse(token);
     }
 
     @Transactional(readOnly = true)
@@ -98,14 +139,14 @@ public class AuthService {
                     return new UsuarioMeResponse(
                             usuario.getId(),
                             usuario.getEmail(),
-                            usuario.isAtivo(),
+                            usuario.isAtivo() ? "ATIVO" : "INATIVO",
                             usuario.getCriadoEm(),
                             roles);
                 })
                 .orElseGet(() -> new UsuarioMeResponse(
                         null,
                         email.trim(),
-                        true,
+                        "ATIVO",
                         null,
                         rolesContexto));
     }
