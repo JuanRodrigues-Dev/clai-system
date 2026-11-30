@@ -9,6 +9,7 @@ import EstudanteFormPage from './features/estudantes/EstudanteFormPage'
 import EstudanteDetalhePage from './features/estudantes/EstudanteDetalhePage'
 import ProntuariosPage from './features/estudantes/ProntuariosPage'
 import InformacoesAcademicasPage from './features/academico/InformacoesAcademicasPage'
+import AuditoriaPage from './features/auditoria/AuditoriaPage'
 
 export default function App() {
   return (
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/estudantes/:matricula/editar" element={<EstudanteFormPage />} />
           <Route path="/prontuarios" element={<ProntuariosPage />} />
           <Route path="/informacoes-academicas" element={<InformacoesAcademicasPage />} />
+          <Route path="/auditoria" element={<AuditoriaPage />} />
           <Route path="/perfil" element={<MeuPerfilPage />} />
         </Route>
       </Route>
