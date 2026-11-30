@@ -1,83 +1,347 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Plus, Users } from 'lucide-react'
-import { listarEstudantes } from '../estudantes/estudanteService'
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowRight,
+  CalendarCheck2,
+  ClipboardList,
+  FileCheck2,
+  GraduationCap,
+  LoaderCircle,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
+import {
+  dashboardService,
+  type DashboardMetricas,
+} from './dashboardService';
+import { listarEstudantes } from '../estudantes/estudanteService';
 
-const acoes = [
+const acoesRapidas = [
   {
     to: '/estudantes/novo',
-    titulo: 'Cadastrar estudante',
-    descricao: 'Adicione um novo estudante ao sistema',
+    titulo: 'Cadastrar Estudante',
+    descricao: 'Registre um novo estudante identificado pela CLAI',
     icon: Plus,
   },
   {
-    to: '/estudantes',
-    titulo: 'Ver estudantes',
-    descricao: 'Consulte a lista de estudantes cadastrados',
-    icon: Users,
+    to: '/prontuarios',
+    titulo: 'Central de Prontuários',
+    descricao: 'Acesse Estudo de Caso, Acompanhamento, Plano de Ação, PEI e RAI',
+    icon: ClipboardList,
   },
-]
+  {
+    to: '/informacoes-academicas',
+    titulo: 'Cursos e Disciplinas',
+    descricao: 'Gerencie os cursos e disciplinas do campus para os PEAs',
+    icon: GraduationCap,
+  },
+  {
+    to: '/auditoria',
+    titulo: 'Trilha de Auditoria (LGPD)',
+    descricao: 'Consulte o registro imutável de acessos e alterações',
+    icon: ShieldCheck,
+  },
+];
+
+function formatarDataCurta(iso: string | null): string {
+  if (!iso) return 'Nenhum atendimento registrado';
+  const partes = iso.slice(0, 10).split('-');
+  if (partes.length === 3) {
+    return `${partes[2]}/${partes[1]}/${partes[0]}`;
+  }
+  return iso;
+}
 
 export default function InicioPage() {
-    const [total, setTotal] = useState<number | null>(null)
-    const [erro, setErro] = useState(false)
+  const [metricas, setMetricas] = useState<DashboardMetricas | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState(false);
 
-    // O total vem do servidor: pede 1 estudante e lê o total.
-    useEffect(() => {
-      let ativo = true
-      listarEstudantes(1, 1)
-        .then((pagina) => {
-          if (ativo) setTotal(pagina.total)
-        })
-        .catch(() => {
-          if (ativo) setErro(true)
-        })
-      return () => {
-        ativo = false
+  const carregarDashboard = useCallback(async () => {
+    setCarregando(true);
+    setErro(false);
+    try {
+      const dados = await dashboardService.obterMetricas();
+      setMetricas(dados);
+    } catch {
+      try {
+        const pagina = await listarEstudantes(1, 1);
+        setMetricas({
+          totalEstudantesAtivos: pagina.total,
+          totalAcompanhamentosAtivos: 0,
+          totalAcompanhamentosAlta: 0,
+          totalAcompanhamentosEvasao: 0,
+          totalPeisAtivos: 0,
+          totalPeisHomologados: 0,
+          atendimentosMesAtual: 0,
+          totalPlanosAcaoAtivos: 0,
+          alertasEvasao: [],
+        });
+      } catch {
+        setErro(true);
       }
-    }, [])
+    } finally {
+      setCarregando(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void carregarDashboard();
+  }, [carregarDashboard]);
+
+  const alertas = metricas?.alertasEvasao ?? [];
+
   return (
-    <>
-      <h2 className="text-2xl font-bold text-slate-900">Bem-vindo(a), Administrador!</h2>
-      <p className="mt-1 text-slate-600">
-        Aqui você pode gerenciar os estudantes e acompanhar as informações do sistema.
-      </p>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <span className="flex size-10 items-center justify-center rounded-full bg-blue-100 text-blue-600">
-            <Users className="size-5" aria-hidden="true" />
-          </span>
-          <p className="mt-4 text-sm text-slate-600">Total de estudantes</p>
-          <p className="mt-1 text-3xl font-bold text-slate-900">
-            {erro ? '—' : (total ?? '…')}
+    <div className="space-y-8">
+      {/* Cabeçalho do Painel Gerencial */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">
+            Painel Gerencial e Indicadores — CLAI
+          </h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Visão consolidada do acompanhamento pedagógico, adaptações curriculares (PEI/PEA) e
+            monitoramento preventivo de permanência estudantil no IFPB Campus Cajazeiras.
           </p>
-          {erro && (
-            <p role="alert" className="mt-1 text-xs text-red-700">
-              Não foi possível carregar.
-            </p>
-          )}
         </div>
+
+        <button
+          type="button"
+          disabled={carregando}
+          onClick={() => void carregarDashboard()}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw
+            className={`size-3.5 ${carregando ? 'animate-spin text-blue-600' : ''}`}
+            aria-hidden="true"
+          />
+          Atualizar Indicadores
+        </button>
       </div>
 
-      <h3 className="mt-10 text-lg font-semibold text-slate-900">Ações rápidas</h3>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        {acoes.map(({ to, titulo, descricao, icon: Icon }) => (
-          <Link
-            key={to}
-            to={to}
-            className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-          >
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
-              <Icon className="size-6" aria-hidden="true" />
-            </span>
-            <span className="flex-1">
-              <span className="block font-semibold text-slate-900">{titulo}</span>
-              <span className="block text-sm text-slate-600">{descricao}</span>
-            </span>
-            <ArrowRight className="size-5 text-slate-400" aria-hidden="true" />
-          </Link>
-        ))}
-      </div>
-    </>
-  )
+      {/* Cards Principais de Estatísticas */}
+      <section aria-label="Indicadores principais da CLAI">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <Users className="size-5" aria-hidden="true" />
+              </span>
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                Fase 01
+              </span>
+            </div>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Estudantes Ativos
+            </p>
+            <p className="mt-1 text-3xl font-bold text-slate-900">
+              {carregando ? '…' : erro ? '—' : (metricas?.totalEstudantesAtivos ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Cadastrados na base institucional da CLAI
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <Activity className="size-5" aria-hidden="true" />
+              </span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                Em Curso
+              </span>
+            </div>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Acompanhamentos Ativos
+            </p>
+            <p className="mt-1 text-3xl font-bold text-slate-900">
+              {carregando ? '…' : erro ? '—' : (metricas?.totalAcompanhamentosAtivos ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Altas: <strong>{metricas?.totalAcompanhamentosAlta ?? 0}</strong> • Planos ativos:{' '}
+              <strong>{metricas?.totalPlanosAcaoAtivos ?? 0}</strong>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <FileCheck2 className="size-5" aria-hidden="true" />
+              </span>
+              <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+                Fase 03
+              </span>
+            </div>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              PEIs Elaborados
+            </p>
+            <p className="mt-1 text-3xl font-bold text-slate-900">
+              {carregando ? '…' : erro ? '—' : (metricas?.totalPeisAtivos ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Homologados e vigentes:{' '}
+              <strong className="text-indigo-700">
+                {metricas?.totalPeisHomologados ?? 0}
+              </strong>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <CalendarCheck2 className="size-5" aria-hidden="true" />
+              </span>
+              <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
+                Mês Atual
+              </span>
+            </div>
+            <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Atendimentos no Mês
+            </p>
+            <p className="mt-1 text-3xl font-bold text-slate-900">
+              {carregando ? '…' : erro ? '—' : (metricas?.atendimentosMesAtual ?? 0)}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Sessões registradas no mês corrente
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Painel de Monitoramento Preventivo e Alertas de Atenção / Risco de Evasão */}
+      <section
+        aria-labelledby="titulo-alertas-evasao"
+        className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${
+                alertas.length > 0
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-emerald-50 text-emerald-600'
+              }`}
+            >
+              <AlertTriangle className="size-5" aria-hidden="true" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 id="titulo-alertas-evasao" className="text-base font-bold text-slate-900">
+                  Monitoramento Preventivo e Alertas de Atenção / Risco de Evasão (RF13)
+                </h3>
+                <span
+                  className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${
+                    alertas.length > 0
+                      ? 'border-amber-200 bg-amber-50 text-amber-800'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  }`}
+                >
+                  {alertas.length} {alertas.length === 1 ? 'estudante' : 'estudantes'} em alerta
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Identifica estudantes com acompanhamento em andamento que estão há mais de 30 dias
+                sem atendimento registrado ou com ciclo interrompido.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {carregando ? (
+          <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-600">
+            <LoaderCircle className="size-5 animate-spin text-blue-600" aria-hidden="true" />
+            <span>Verificando frequência de atendimentos e sinais de risco…</span>
+          </div>
+        ) : alertas.length > 0 ? (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600">
+                  <th className="px-4 py-3">Estudante</th>
+                  <th className="px-4 py-3">Curso</th>
+                  <th className="px-4 py-3">Último Atendimento</th>
+                  <th className="px-4 py-3">Motivo do Alerta</th>
+                  <th className="px-4 py-3 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {alertas.map((alerta) => (
+                  <tr key={alerta.matricula} className="transition hover:bg-amber-50/40">
+                    <td className="px-4 py-3">
+                      <p className="font-bold text-slate-900">{alerta.nomeAluno}</p>
+                      <p className="text-xs text-slate-500">Matrícula: {alerta.matricula}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-medium text-slate-700">
+                      {alerta.curso}
+                    </td>
+                    <td className="px-4 py-3 text-xs text-slate-700">
+                      {formatarDataCurta(alerta.ultimoAtendimento)}
+                      {alerta.diasSemAtendimento >= 0 && (
+                        <span className="ml-1.5 font-semibold text-amber-700">
+                          ({alerta.diasSemAtendimento}d)
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                        {alerta.motivoAlerta}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        to={`/estudantes/${encodeURIComponent(alerta.matricula)}?aba=acompanhamento`}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700"
+                      >
+                        Registrar Atendimento
+                        <ArrowRight className="size-3.5" aria-hidden="true" />
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/50 px-5 py-6 text-center">
+            <p className="text-sm font-bold text-emerald-900">
+              Nenhum estudante em situação de atraso crítico de atendimento
+            </p>
+            <p className="mt-0.5 text-xs text-emerald-700">
+              Todos os estudantes em acompanhamento ativo estão com atendimentos dentro do prazo
+              regular de monitoramento.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Ações Rápidas */}
+      <section aria-labelledby="titulo-acoes-rapidas">
+        <h3 id="titulo-acoes-rapidas" className="text-lg font-bold text-slate-900">
+          Ações Rápidas da Coordenação
+        </h3>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          {acoesRapidas.map(({ to, titulo, descricao, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+            >
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                <Icon className="size-6" aria-hidden="true" />
+              </span>
+              <span className="flex-1">
+                <span className="block font-bold text-slate-900">{titulo}</span>
+                <span className="mt-0.5 block text-xs text-slate-600">{descricao}</span>
+              </span>
+              <ArrowRight className="size-5 text-slate-400" aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
 }
