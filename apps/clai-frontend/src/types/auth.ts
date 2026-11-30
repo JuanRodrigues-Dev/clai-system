@@ -5,7 +5,7 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string
-  refreshToken?: string
+  refreshToken?: string | null
 }
 
 export interface PerfilUsuario {

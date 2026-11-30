@@ -1,4 +1,5 @@
-import axios, { type InternalAxiosRequestConfig } from 'axios'
+import axios from 'axios'
+import type { InternalAxiosRequestConfig } from 'axios'
 
 export interface ProblemDetail {
   type?: string
@@ -8,10 +9,10 @@ export interface ProblemDetail {
   instance?: string
 }
 
-const baseURL = import.meta.env.VITE_API_URL ?? '/api'
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api'
 
 export const http = axios.create({
-  baseURL,
+  baseURL: API_BASE_URL,
   headers: {
     'X-API-Version': '1',
   },
@@ -28,7 +29,7 @@ export function extrairMensagemErro(error: unknown, fallback: string): string {
   return fallback
 }
 
-// anexa o Access Token em toda requisição, se existir
+// anexa o Access Token em toda requisição autenticada
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) {
@@ -37,28 +38,42 @@ http.interceptors.request.use((config) => {
   return config
 })
 
-let promessaRefreshEmAndamento: Promise<string | null> | null = null
+interface RetryableRequestConfig extends InternalAxiosRequestConfig {
+  _retry?: boolean
+}
+
+let refreshPromise: Promise<string | null> | null = null
 
 async function tentarRenovarTokenRtr(): Promise<string | null> {
   const refreshTokenAtual = localStorage.getItem('refreshToken')
   if (!refreshTokenAtual) {
     return null
   }
+
   try {
-    const response = await axios.post<{ token: string; refreshToken?: string }>(
-      `${baseURL}/auth/refresh`,
+    const response = await axios.post<{ token: string; refreshToken?: string | null }>(
+      `${API_BASE_URL}/auth/refresh`,
       { refreshToken: refreshTokenAtual },
-      { headers: { 'X-API-Version': '1' } },
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Version': '1',
+        },
+      },
     )
-    const novoToken = response.data.token
-    const novoRefresh = response.data.refreshToken
-    if (novoToken) {
-      localStorage.setItem('token', novoToken)
+
+    const novoToken = response.data?.token
+    const novoRefreshToken = response.data?.refreshToken
+
+    if (!novoToken) {
+      return null
     }
-    if (novoRefresh) {
-      localStorage.setItem('refreshToken', novoRefresh)
+
+    localStorage.setItem('token', novoToken)
+    if (novoRefreshToken) {
+      localStorage.setItem('refreshToken', novoRefreshToken)
     }
-    return novoToken ?? null
+    return novoToken
   } catch {
     return null
   }
@@ -71,10 +86,8 @@ http.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    const configOriginal = error.config as
-      | (InternalAxiosRequestConfig & { _retryRtr?: boolean })
-      | undefined
-    const url = configOriginal?.url ?? ''
+    const originalConfig = error.config as RetryableRequestConfig | undefined
+    const url = originalConfig?.url ?? ''
     const rotaDeAuth =
       url.includes('/auth/login') ||
       url.includes('/auth/refresh') ||
@@ -84,18 +97,20 @@ http.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    // Tenta renovar uma única vez via Refresh Token Rotation (RTR)
-    if (configOriginal && !configOriginal._retryRtr && localStorage.getItem('refreshToken')) {
-      configOriginal._retryRtr = true
-      if (!promessaRefreshEmAndamento) {
-        promessaRefreshEmAndamento = tentarRenovarTokenRtr().finally(() => {
-          promessaRefreshEmAndamento = null
+    // Tenta renovar automaticamente via Refresh Token Rotation (RTR) uma única vez
+    if (originalConfig && !originalConfig._retry && localStorage.getItem('refreshToken')) {
+      originalConfig._retry = true
+
+      if (!refreshPromise) {
+        refreshPromise = tentarRenovarTokenRtr().finally(() => {
+          refreshPromise = null
         })
       }
-      const novoAccessToken = await promessaRefreshEmAndamento
+
+      const novoAccessToken = await refreshPromise
       if (novoAccessToken) {
-        configOriginal.headers.Authorization = `Bearer ${novoAccessToken}`
-        return http(configOriginal)
+        originalConfig.headers.Authorization = `Bearer ${novoAccessToken}`
+        return http(originalConfig)
       }
     }
 
