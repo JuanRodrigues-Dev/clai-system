@@ -1,4 +1,14 @@
 import axios from 'axios'
+import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
+
+interface ConfigComRetry extends InternalAxiosRequestConfig {
+  _retry?: boolean
+}
+
+interface RespostaTokens {
+  token: string
+  refreshToken: string
+}
 
 export interface ProblemDetail {
   type?: string
@@ -35,14 +45,71 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+let renovacaoEmAndamento: Promise<RespostaTokens> | null = null
+
+function limparSessaoLocal() {
+  localStorage.removeItem('token')
+  localStorage.removeItem('refreshToken')
+}
+
 http.interceptors.response.use(
   (response) => response,
-  (error: unknown) => {
-    const loginFalhou = axios.isAxiosError(error) && error.config?.url?.includes('/auth/login')
-    if (axios.isAxiosError(error) && error.response?.status === 401 && !loginFalhou) {
-      localStorage.removeItem('token')
-      window.location.assign('/login')
+  async (error: unknown) => {
+    if (!axios.isAxiosError(error)) return Promise.reject(error)
+
+    const config = error.config as ConfigComRetry | undefined
+    const url = config?.url ?? ''
+    const rotaAuth = /\/auth\/(login|refresh|logout)(?:$|\?)/.test(url)
+    if (error.response?.status !== 401 || !config || rotaAuth) {
+      return Promise.reject(error)
     }
-    return Promise.reject(error)
+
+    if (config._retry) {
+      limparSessaoLocal()
+      window.location.assign('/login')
+      return Promise.reject(error)
+    }
+
+    const tokenAtual = localStorage.getItem('token')
+    const autorizacaoUsada = config.headers.get('Authorization')
+    if (tokenAtual && autorizacaoUsada !== `Bearer ${tokenAtual}`) {
+      config._retry = true
+      return http(config)
+    }
+
+    const refreshToken = localStorage.getItem('refreshToken')
+    if (!refreshToken) {
+      limparSessaoLocal()
+      window.location.assign('/login')
+      return Promise.reject(error)
+    }
+
+    config._retry = true
+    if (!renovacaoEmAndamento) {
+      renovacaoEmAndamento = http
+        .post<RespostaTokens>('/auth/refresh', { refreshToken })
+        .then(({ data }) => {
+          localStorage.setItem('token', data.token)
+          localStorage.setItem('refreshToken', data.refreshToken)
+          return data
+        })
+        .catch((erroRenovacao: AxiosError) => {
+          if (erroRenovacao.response?.status === 401) {
+            limparSessaoLocal()
+            window.location.assign('/login')
+          }
+          throw erroRenovacao
+        })
+        .finally(() => {
+          renovacaoEmAndamento = null
+        })
+    }
+
+    try {
+      await renovacaoEmAndamento
+      return http(config)
+    } catch (erroRenovacao) {
+      return Promise.reject(erroRenovacao)
+    }
   },
 )
