@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { type InternalAxiosRequestConfig } from 'axios'
 
 export interface ProblemDetail {
   type?: string
@@ -8,8 +8,10 @@ export interface ProblemDetail {
   instance?: string
 }
 
+const baseURL = import.meta.env.VITE_API_URL ?? '/api'
+
 export const http = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? '/api',
+  baseURL,
   headers: {
     'X-API-Version': '1',
   },
@@ -26,7 +28,7 @@ export function extrairMensagemErro(error: unknown, fallback: string): string {
   return fallback
 }
 
-// anexa o token em toda requisição, se existir
+// anexa o Access Token em toda requisição, se existir
 http.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) {
@@ -35,14 +37,71 @@ http.interceptors.request.use((config) => {
   return config
 })
 
+let promessaRefreshEmAndamento: Promise<string | null> | null = null
+
+async function tentarRenovarTokenRtr(): Promise<string | null> {
+  const refreshTokenAtual = localStorage.getItem('refreshToken')
+  if (!refreshTokenAtual) {
+    return null
+  }
+  try {
+    const response = await axios.post<{ token: string; refreshToken?: string }>(
+      `${baseURL}/auth/refresh`,
+      { refreshToken: refreshTokenAtual },
+      { headers: { 'X-API-Version': '1' } },
+    )
+    const novoToken = response.data.token
+    const novoRefresh = response.data.refreshToken
+    if (novoToken) {
+      localStorage.setItem('token', novoToken)
+    }
+    if (novoRefresh) {
+      localStorage.setItem('refreshToken', novoRefresh)
+    }
+    return novoToken ?? null
+  } catch {
+    return null
+  }
+}
+
 http.interceptors.response.use(
   (response) => response,
-  (error: unknown) => {
-    const loginFalhou = axios.isAxiosError(error) && error.config?.url?.includes('/auth/login')
-    if (axios.isAxiosError(error) && error.response?.status === 401 && !loginFalhou) {
-      localStorage.removeItem('token')
-      window.location.assign('/login')
+  async (error: unknown) => {
+    if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+      return Promise.reject(error)
     }
+
+    const configOriginal = error.config as
+      | (InternalAxiosRequestConfig & { _retryRtr?: boolean })
+      | undefined
+    const url = configOriginal?.url ?? ''
+    const rotaDeAuth =
+      url.includes('/auth/login') ||
+      url.includes('/auth/refresh') ||
+      url.includes('/auth/logout')
+
+    if (rotaDeAuth) {
+      return Promise.reject(error)
+    }
+
+    // Tenta renovar uma única vez via Refresh Token Rotation (RTR)
+    if (configOriginal && !configOriginal._retryRtr && localStorage.getItem('refreshToken')) {
+      configOriginal._retryRtr = true
+      if (!promessaRefreshEmAndamento) {
+        promessaRefreshEmAndamento = tentarRenovarTokenRtr().finally(() => {
+          promessaRefreshEmAndamento = null
+        })
+      }
+      const novoAccessToken = await promessaRefreshEmAndamento
+      if (novoAccessToken) {
+        configOriginal.headers.Authorization = `Bearer ${novoAccessToken}`
+        return http(configOriginal)
+      }
+    }
+
+    localStorage.removeItem('token')
+    localStorage.removeItem('refreshToken')
+    window.location.assign('/login')
     return Promise.reject(error)
   },
 )

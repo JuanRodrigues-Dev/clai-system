@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './authContext'
+import { encerrarSessaoServidor } from './authService'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   // começa com o token salvo, assim o login sobrevive a um F5
@@ -12,7 +13,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(() => {
+    void encerrarSessaoServidor()
     localStorage.removeItem('token')
+    localStorage.removeItem('refreshToken')
     setToken(null)
   }, [])
 

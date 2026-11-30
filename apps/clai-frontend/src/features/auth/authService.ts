@@ -12,7 +12,23 @@ export async function login(data: LoginRequest): Promise<string> {
   }
 
   const response = await http.post<LoginResponse>('/auth/login', data)
+  if (response.data.refreshToken) {
+    localStorage.setItem('refreshToken', response.data.refreshToken)
+  }
   return response.data.token
+}
+
+export async function encerrarSessaoServidor(): Promise<void> {
+  const refreshToken = localStorage.getItem('refreshToken')
+  localStorage.removeItem('refreshToken')
+  if (!refreshToken || import.meta.env.VITE_USE_MOCK === 'true') {
+    return
+  }
+  try {
+    await http.post('/auth/logout', { refreshToken })
+  } catch {
+    // limpeza local já garantida mesmo se o servidor estiver indisponível
+  }
 }
 
 function extrairPerfilDoToken(token: string): PerfilUsuario {
