@@ -25,6 +25,12 @@ br.edu.ifpb.clai
 - O `controller` não retorna entidades; use DTOs.
 - Nomes: `<Entidade>Controller`, `<Entidade>Service`, `<Entidade>Repository`.
 
+## Banco de dados
+
+- Migrações Flyway ficam em `src/main/resources/db/migration`, no formato `V{n}__descricao.sql`.
+- Nunca altere uma migração já aplicada; crie a próxima versão.
+- A `V6__criar_tabela_plano_acao.sql` cria `plano_acao` (FK para `acompanhamento`), mapeada pela entidade `PlanoDeAcao` e pelo enum `StatusPlanoAcao` (`RASCUNHO`, `ATIVO`, `REVISADO`).
+
 ## Regras de comportamento
 
 - Siga o padrão das classes existentes na mesma camada antes de criar algo novo.
