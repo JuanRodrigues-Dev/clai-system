@@ -37,6 +37,26 @@ const ACAO_BADGES: Record<string, string> = {
   INATIVACAO: 'bg-red-50 text-red-700 border-red-200',
 };
 
+const ACAO_LABELS: Record<string, string> = {
+  LEITURA: 'Leitura',
+  CRIACAO: 'Criação',
+  ATUALIZACAO: 'Atualização',
+  INATIVACAO: 'Inativação',
+};
+
+const RECURSO_LABELS: Record<string, string> = {
+  ESTUDANTE: 'Estudante',
+  ESTUDO_CASO: 'Estudo de Caso',
+  ACOMPANHAMENTO: 'Acompanhamento',
+  ATENDIMENTO: 'Atendimento',
+  PLANO_ACAO: 'Plano de Ação',
+  PEI: 'PEI',
+  PEA_DISCIPLINA: 'PEA por Disciplina',
+  RAI: 'Relatório RAI',
+  CURSO: 'Curso',
+  DISCIPLINA: 'Disciplina',
+};
+
 function formatarTimestamp(iso?: string): string {
   if (!iso) return '—';
   const data = new Date(iso);
@@ -60,6 +80,7 @@ export default function AuditoriaPage() {
   const [usuarioEmailInput, setUsuarioEmailInput] = useState('');
   const [recursoInput, setRecursoInput] = useState('');
   const [acaoInput, setAcaoInput] = useState('');
+  const [somenteAlteracoes, setSomenteAlteracoes] = useState(true);
   const [inicioInput, setInicioInput] = useState('');
   const [fimInput, setFimInput] = useState('');
 
@@ -77,6 +98,7 @@ export default function AuditoriaPage() {
     try {
       const resultado = await auditoriaService.listarLogs({
         ...filtrosAplicados,
+        somenteAlteracoes: filtrosAplicados.acao ? false : somenteAlteracoes,
         page: paginaAtual,
         size: 15,
       });
@@ -91,7 +113,7 @@ export default function AuditoriaPage() {
     } finally {
       setCarregando(false);
     }
-  }, [paginaAtual, filtrosAplicados]);
+  }, [paginaAtual, filtrosAplicados, somenteAlteracoes]);
 
   useEffect(() => {
     void carregarAuditoria();
@@ -113,6 +135,7 @@ export default function AuditoriaPage() {
     setUsuarioEmailInput('');
     setRecursoInput('');
     setAcaoInput('');
+    setSomenteAlteracoes(true);
     setInicioInput('');
     setFimInput('');
     setPaginaAtual(1);
@@ -272,23 +295,64 @@ export default function AuditoriaPage() {
             />
           </div>
 
-          <div className="flex items-end justify-end gap-2 sm:col-span-2 lg:col-span-6">
-            <button
-              type="button"
-              onClick={handleLimpar}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 lg:col-span-6">
+            <div
+              role="group"
+              aria-label="Modo de exibição de operações"
+              className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-semibold"
             >
-              <RotateCcw className="size-3.5" aria-hidden="true" />
-              Limpar Filtros
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSomenteAlteracoes(true);
+                  setAcaoInput('');
+                  setFiltrosAplicados((prev) => ({ ...prev, acao: '' }));
+                  setPaginaAtual(1);
+                }}
+                className={`rounded-md px-3 py-1.5 transition ${
+                  somenteAlteracoes && !filtrosAplicados.acao
+                    ? 'bg-blue-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Apenas alterações (Criação / Edição)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSomenteAlteracoes(false);
+                  setAcaoInput('');
+                  setFiltrosAplicados((prev) => ({ ...prev, acao: '' }));
+                  setPaginaAtual(1);
+                }}
+                className={`rounded-md px-3 py-1.5 transition ${
+                  !somenteAlteracoes && !filtrosAplicados.acao
+                    ? 'bg-slate-800 text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Incluir leituras (LGPD completo)
+              </button>
+            </div>
 
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 focus:ring-2 focus:ring-blue-600 focus:outline-none"
-            >
-              <Filter className="size-3.5" aria-hidden="true" />
-              Aplicar Filtros
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleLimpar}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <RotateCcw className="size-3.5" aria-hidden="true" />
+                Limpar Filtros
+              </button>
+
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              >
+                <Filter className="size-3.5" aria-hidden="true" />
+                Aplicar Filtros
+              </button>
+            </div>
           </div>
         </form>
       </section>
@@ -335,10 +399,9 @@ export default function AuditoriaPage() {
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold uppercase tracking-wider text-slate-600">
                   <th className="px-4 py-3.5">Data / Hora</th>
                   <th className="px-4 py-3.5">Usuário Responsável</th>
-                  <th className="px-4 py-3.5">Ação</th>
-                  <th className="px-4 py-3.5">Recurso</th>
-                  <th className="px-4 py-3.5">Identificador</th>
-                  <th className="px-4 py-3.5">Origem / Detalhes</th>
+                  <th className="px-4 py-3.5">Operação</th>
+                  <th className="px-4 py-3.5">Módulo / Documento</th>
+                  <th className="px-4 py-3.5">Identificador / Matrícula</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -363,22 +426,14 @@ export default function AuditoriaPage() {
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}
                         >
-                          {item.acao}
+                          {ACAO_LABELS[item.acao] ?? item.acao}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs font-bold text-slate-800">
-                        {item.recurso}
+                        {RECURSO_LABELS[item.recurso] ?? item.recurso}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-slate-600">
                         {item.identificadorRecurso || '—'}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
-                        <div className="max-w-md truncate" title={item.detalhes ?? ''}>
-                          {item.detalhes || 'Operação registrada via interceptor AOP'}
-                        </div>
-                        {item.ipOrigem && (
-                          <span className="text-[11px] text-slate-400">IP: {item.ipOrigem}</span>
-                        )}
                       </td>
                     </tr>
                   );

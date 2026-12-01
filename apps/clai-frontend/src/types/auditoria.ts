@@ -13,6 +13,8 @@ export interface FiltrosAuditoria {
   usuarioEmail?: string;
   recurso?: string;
   acao?: string;
+  identificadorRecurso?: string;
+  somenteAlteracoes?: boolean;
   inicio?: string;
   fim?: string;
   page?: number;

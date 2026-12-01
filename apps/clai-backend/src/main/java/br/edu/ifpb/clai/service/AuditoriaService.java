@@ -57,6 +57,19 @@ public class AuditoriaService {
             String inicio,
             String fim,
             Pageable pageable) {
+        return listar(usuarioEmail, recurso, acao, null, false, inicio, fim, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AuditoriaLogResponse> listar(
+            String usuarioEmail,
+            String recurso,
+            String acao,
+            String identificadorRecurso,
+            boolean somenteAlteracoes,
+            String inicio,
+            String fim,
+            Pageable pageable) {
         Instant inicioInstant = parseDataOuInstante(inicio, false);
         Instant fimInstant = parseDataOuInstante(fim, true);
 
@@ -81,6 +94,14 @@ public class AuditoriaService {
                 predicates.add(cb.equal(
                         cb.upper(root.get("acao")),
                         acao.trim().toUpperCase()));
+            } else if (somenteAlteracoes) {
+                predicates.add(cb.notEqual(cb.upper(root.get("acao")), "LEITURA"));
+            }
+            if (identificadorRecurso != null && !identificadorRecurso.isBlank()) {
+                String termo = identificadorRecurso.trim().toLowerCase();
+                predicates.add(cb.or(
+                        cb.equal(cb.lower(root.get("identificadorRecurso")), termo),
+                        cb.like(cb.lower(root.get("detalhes")), "%" + termo + "%")));
             }
             if (inicioInstant != null) {
                 predicates.add(cb.greaterThanOrEqualTo(root.get("timestamp"), inicioInstant));

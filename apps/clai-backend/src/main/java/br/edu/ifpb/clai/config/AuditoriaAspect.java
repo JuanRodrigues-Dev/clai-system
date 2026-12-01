@@ -77,7 +77,17 @@ public class AuditoriaAspect {
     }
 
     private String extrairIdentificador(Object[] args, Object resultado) {
+        String matriculaRetorno = extrairMatriculaPorMetodo(resultado);
+        if (matriculaRetorno != null) {
+            return truncar(matriculaRetorno, MAX_TAMANHO_IDENTIFICADOR);
+        }
         if (args != null) {
+            for (Object arg : args) {
+                String matriculaArg = extrairMatriculaPorMetodo(arg);
+                if (matriculaArg != null) {
+                    return truncar(matriculaArg, MAX_TAMANHO_IDENTIFICADOR);
+                }
+            }
             for (Object arg : args) {
                 if (arg instanceof String texto && !texto.isBlank()) {
                     return truncar(texto.trim(), MAX_TAMANHO_IDENTIFICADOR);
@@ -93,6 +103,24 @@ public class AuditoriaAspect {
         }
         String extraidoRetorno = extrairIdentificadorPorMetodo(resultado);
         return extraidoRetorno != null ? truncar(extraidoRetorno, MAX_TAMANHO_IDENTIFICADOR) : null;
+    }
+
+    private String extrairMatriculaPorMetodo(Object objeto) {
+        if (objeto == null) {
+            return null;
+        }
+        for (String nomeMetodo : List.of("matriculaAluno", "matricula")) {
+            try {
+                Method metodo = objeto.getClass().getMethod(nomeMetodo);
+                Object valor = metodo.invoke(objeto);
+                if (valor != null && !valor.toString().isBlank()) {
+                    return valor.toString().trim();
+                }
+            } catch (ReflectiveOperationException ignored) {
+                // método não presente neste tipo
+            }
+        }
+        return null;
     }
 
     private String extrairIdentificadorPorMetodo(Object objeto) {

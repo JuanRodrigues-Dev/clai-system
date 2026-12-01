@@ -24,7 +24,7 @@ export const auditoriaService = {
     const paginaZeroBased = Math.max(0, (filtros.page ?? 1) - 1);
     const tamanho = filtros.size ?? 15;
 
-    const params: Record<string, string | number> = {
+    const params: Record<string, string | number | boolean> = {
       page: paginaZeroBased,
       size: tamanho,
     };
@@ -37,6 +37,12 @@ export const auditoriaService = {
     }
     if (filtros.acao?.trim()) {
       params.acao = filtros.acao.trim();
+    }
+    if (filtros.identificadorRecurso?.trim()) {
+      params.identificadorRecurso = filtros.identificadorRecurso.trim();
+    }
+    if (filtros.somenteAlteracoes) {
+      params.somenteAlteracoes = true;
     }
     if (filtros.inicio?.trim()) {
       params.inicio = `${filtros.inicio.trim()}T00:00:00Z`;
