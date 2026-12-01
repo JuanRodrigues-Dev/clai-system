@@ -1,0 +1,131 @@
+package br.edu.ifpb.clai;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import br.edu.ifpb.clai.model.*;
+import br.edu.ifpb.clai.model.dto.*;
+import br.edu.ifpb.clai.repository.*;
+import br.edu.ifpb.clai.service.PeaDisciplinaService;
+import br.edu.ifpb.clai.service.PeiService;
+import br.edu.ifpb.clai.service.AuthService;
+import br.edu.ifpb.clai.service.RefreshTokenService;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest(properties = {"spring.profiles.active=test", "spring.datasource.url=jdbc:postgresql://localhost:1/disabled", "spring.datasource.username=test", "spring.datasource.password=test", "clai.jwt.secret=test-secret-key-with-at-least-32-characters"})
+@Testcontainers
+@Transactional
+class PeiPostgresIntegrationTest {
+
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withDatabaseName("clai_test").withUsername("test").withPassword("test");
+
+    @DynamicPropertySource
+    static void postgresProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @Autowired PeiService peiService;
+    @Autowired PeaDisciplinaService peaService;
+    @Autowired AlunoRepository alunoRepository;
+    @Autowired AcompanhamentoRepository acompanhamentoRepository;
+    @Autowired CursoRepository cursoRepository;
+    @Autowired DisciplinaRepository disciplinaRepository;
+    @Autowired PeiRepository peiRepository;
+    @Autowired PeaDisciplinaRepository peaRepository;
+    @Autowired AuditoriaLogRepository auditoriaRepository;
+    @Autowired UsuarioRepository usuarioRepository;
+    @Autowired RefreshTokenRepository refreshTokenRepository;
+    @Autowired RefreshTokenService refreshTokenService;
+    @Autowired AuthService authService;
+
+    private Aluno aluno;
+    private Disciplina disciplina;
+
+    @BeforeEach
+    void preparar() {
+        Curso curso = new Curso();
+        curso.setNome("Curso Integração");
+        curso.setNivel("Graduação");
+        curso = cursoRepository.save(curso);
+        disciplina = new Disciplina();
+        disciplina.setNome("Integração de Sistemas");
+        disciplina.setCurso(curso);
+        disciplina = disciplinaRepository.save(disciplina);
+
+        aluno = new Aluno();
+        aluno.setMatricula("TEST-" + UUID.randomUUID());
+        aluno.setNome("Estudante de Teste");
+        aluno.setCurso("Curso Integração");
+        aluno.setOrigemIdentificacao("Teste automatizado");
+        aluno = alunoRepository.save(aluno);
+        Acompanhamento acompanhamento = new Acompanhamento();
+        acompanhamento.setAluno(aluno);
+        acompanhamento.setDataInicio(LocalDate.now());
+        acompanhamento.setFrequencia("Semanal");
+        acompanhamento.setProfissionaisResponsaveis("Equipe de teste");
+        acompanhamento.setObjetivos("Objetivo de integração");
+        acompanhamentoRepository.save(acompanhamento);
+    }
+
+    @Test
+    void deveCompletarCicloDoPeiEAssociarAtualizarEConsultarPea() {
+        PeiResponse pei = peiService.criar(new PeiRequest(aluno.getMatricula(), null, "Diagnóstico de teste", "Tecnologia assistiva", null));
+        assertThat(pei.status()).isEqualTo(StatusPei.EM_ELABORACAO);
+        PeaRequest peaRequest = new PeaRequest(disciplina.getId(), "Professora de Teste", "Tempo ampliado", "Avaliação oral", "Observação");
+        PeaResponse pea = peaService.adicionar(pei.id(), peaRequest);
+        assertThat(pea.peiId()).isEqualTo(pei.id());
+        assertThat(peaService.listarPorPei(pei.id())).extracting(PeaResponse::id).contains(pea.id());
+        PeaResponse atualizado = peaService.atualizar(pei.id(), pea.id(), new PeaUpdateRequest("Material adaptado", "Rubrica"));
+        assertThat(atualizado.adaptacoesMetodologicas()).isEqualTo("Material adaptado");
+        PeiResponse aguardando = peiService.atualizarStatus(pei.id(), new PeiUpdateStatusRequest(StatusPei.AGUARDANDO_ASSINATURAS));
+        PeiResponse homologado = peiService.atualizarStatus(pei.id(), new PeiUpdateStatusRequest(StatusPei.HOMOLOGADO));
+        assertThat(aguardando.status()).isEqualTo(StatusPei.AGUARDANDO_ASSINATURAS);
+        assertThat(homologado.status()).isEqualTo(StatusPei.HOMOLOGADO);
+        assertThat(peiService.buscarPorMatriculaAluno(aluno.getMatricula()).id()).isEqualTo(pei.id());
+        assertThat(peiRepository.findById(pei.id())).isPresent();
+    }
+
+    @Test
+    void trilhaDeAuditoriaPermaneceImutavelAposMutacaoDeDados() {
+        AuditoriaLog log = auditoriaRepository.saveAndFlush(new AuditoriaLog("teste@ifpb.edu.br", "CRIACAO", "PEI", "original", "127.0.0.1", "registro original"));
+        peiService.criar(new PeiRequest(aluno.getMatricula(), null, "Diagnóstico", null, null));
+        peaService.adicionar(peiRepository.findByAcompanhamentoAlunoMatricula(aluno.getMatricula()).orElseThrow().getId(),
+                new PeaRequest(disciplina.getId(), "Professora", "Adaptação", "Critério", null));
+        auditoriaRepository.flush();
+        AuditoriaLog persistido = auditoriaRepository.findById(log.getId()).orElseThrow();
+        assertThat(persistido.getUsuarioEmail()).isEqualTo("teste@ifpb.edu.br");
+        assertThat(persistido.getAcao()).isEqualTo("CRIACAO");
+        assertThat(persistido.getRecurso()).isEqualTo("PEI");
+        assertThat(persistido.getIdentificadorRecurso()).isEqualTo("original");
+        assertThat(persistido.getDetalhes()).isEqualTo("registro original");
+    }
+
+    @Test
+    void refreshTokenPersistidoEAtualizadoComRotacaoNoPostgres() {
+        Usuario usuario = usuarioRepository.saveAndFlush(new Usuario("refresh-" + UUID.randomUUID() + "@ifpb.edu.br", "hash"));
+        String anterior = refreshTokenService.emitir(usuario);
+
+        TokenResponse resposta = authService.renovar(new RefreshTokenRequest(anterior));
+
+        assertThat(refreshTokenRepository.findByTokenForUpdate(anterior).orElseThrow().isRevogado()).isTrue();
+        RefreshToken novo = refreshTokenRepository.findByTokenForUpdate(resposta.refreshToken()).orElseThrow();
+        assertThat(novo.isRevogado()).isFalse();
+        assertThat(novo.getUsuario().getId()).isEqualTo(usuario.getId());
+        assertThat(novo.getExpiraEm()).isAfter(java.time.Instant.now().plusSeconds(6 * 24 * 60 * 60));
+        assertThat(resposta.token()).isNotBlank();
+    }
+}
