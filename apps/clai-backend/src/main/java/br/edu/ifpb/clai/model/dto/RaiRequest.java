@@ -10,7 +10,7 @@ public record RaiRequest(
     @NotNull(message = "Identificador da disciplina adaptada (PEA) é obrigatório")
     Long peaDisciplinaId,
 
-    @Size(max = 120, message = "Frequência avaliada deve ter no máximo 120 caracteres")
+    @Size(max = 100, message = "Frequência avaliada deve ter no máximo 100 caracteres")
     String frequenciaAvaliada,
 
     @NotBlank(message = "Avaliação da eficácia das adaptações é obrigatória")
