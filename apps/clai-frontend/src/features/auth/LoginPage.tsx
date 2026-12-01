@@ -49,8 +49,8 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      const token = await login({ username: username.trim(), password })
-      signIn(token)
+      const tokens = await login({ username: username.trim(), password })
+      signIn(tokens)
       navigate(destino, { replace: true })
     } catch (err) {
       if (axios.isAxiosError(err) && !err.response) {
@@ -229,4 +229,3 @@ export default function LoginPage() {
     </main>
   )
 }
- 

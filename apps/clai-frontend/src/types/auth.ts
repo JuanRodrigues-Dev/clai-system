@@ -5,7 +5,10 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string
+  refreshToken: string
 }
+
+export type AuthTokens = LoginResponse
 
 export interface PerfilUsuario {
   id?: number | string

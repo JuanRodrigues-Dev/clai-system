@@ -51,8 +51,8 @@ export default function Layout() {
     document.title = `${titulo} · CLAI`
   }, [titulo])
 
-  function handleSignOut() {
-    signOut()
+  async function handleSignOut() {
+    await signOut()
     navigate('/login', { replace: true })
   }
 
