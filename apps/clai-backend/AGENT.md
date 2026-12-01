@@ -30,6 +30,7 @@ br.edu.ifpb.clai
 - Migrações Flyway ficam em `src/main/resources/db/migration`, no formato `V{n}__descricao.sql`.
 - Nunca altere uma migração já aplicada; crie a próxima versão.
 - A `V6__criar_tabela_plano_acao.sql` cria `plano_acao` (FK para `acompanhamento`), mapeada pela entidade `PlanoDeAcao` e pelo enum `StatusPlanoAcao` (`RASCUNHO`, `ATIVO`, `REVISADO`).
+- Os contratos do Plano de Ação são `PlanoAcaoRequest`, `PlanoAcaoResponse` e `PlanoAcaoUpdateRequest` em `model/dto`; o acesso a dados fica em `PlanoAcaoRepository`.
 
 ## Regras de comportamento
 
