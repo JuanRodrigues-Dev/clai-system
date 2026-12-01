@@ -4,9 +4,9 @@ Backend do sistema da CLAI (IFPB Campus Cajazeiras): API REST em Java 21 com Spr
 
 ## Stack e ferramentas
 
-- Java 21, Spring Boot 4, [Maven | Gradle], [PostgreSQL | MySQL | MariaDB | MongoDB].
-- Banco de dados roda como serviço do Docker Compose. Nunca use H2 ou SQLite, nem em testes.
-- Comandos: teste `[./mvnw test | ./gradlew test]`, subir ambiente `docker compose -f docker-compose-dev.yml --env-file .env.dev up --build -d`.
+- Java 21 LTS, Spring Boot 4.1.1, Maven (`./mvnw`), PostgreSQL 17 Alpine.
+- Banco de dados roda como serviço do Docker Compose. Nunca use H2 ou SQLite, nem em testes (use Testcontainers/PostgreSQL quando precisar de integração real).
+- Comandos: teste `./mvnw test`, subir ambiente `docker compose -f docker-compose-dev.yml --env-file .env.dev up --build -d`.
 
 ## Arquitetura
 
@@ -27,8 +27,9 @@ br.edu.ifpb.clai
 
 ## Banco de dados
 
-- Migrações Flyway ficam em `src/main/resources/db/migration`, no formato `V{n}__descricao.sql`.
+- Migrações Flyway ficam em `src/main/resources/db/migration`, no formato `V{n}__descricao.sql`, com `ddl-auto: validate` em todos os perfis (ADR 0003).
 - Nunca altere uma migração já aplicada; crie a próxima versão.
+- Migrações atuais: `V1` (schema inicial), `V2` (dados de referência/roles), `V3` (`acompanhamento`), `V4` (`estudo_caso`), `V5` (`atendimento`), `V6` (`plano_acao`), `V7` (`pei` e `pea_disciplina`), `V9` (`auditoria_log`), `V10` (`refresh_token`), `V11` (`rai`) e `V12` (ajuste de limite de frequência no `rai`).
 - A `V6__criar_tabela_plano_acao.sql` cria `plano_acao` (FK para `acompanhamento`), mapeada pela entidade `PlanoDeAcao` e pelo enum `StatusPlanoAcao` (`RASCUNHO`, `ATIVO`, `REVISADO`).
 - Os contratos do Plano de Ação são `PlanoAcaoRequest`, `PlanoAcaoResponse` e `PlanoAcaoUpdateRequest` em `model/dto`; o acesso a dados fica em `PlanoAcaoRepository`.
 
