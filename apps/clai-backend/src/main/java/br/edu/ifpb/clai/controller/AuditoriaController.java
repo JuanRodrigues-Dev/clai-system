@@ -29,11 +29,13 @@ public class AuditoriaController {
             @RequestParam(required = false) String usuarioEmail,
             @RequestParam(required = false) String recurso,
             @RequestParam(required = false) String acao,
+            @RequestParam(required = false) String identificadorRecurso,
+            @RequestParam(required = false, defaultValue = "false") boolean somenteAlteracoes,
             @RequestParam(required = false) String inicio,
             @RequestParam(required = false) String fim,
             @PageableDefault(size = 20, sort = "timestamp", direction = Sort.Direction.DESC) Pageable pageable) {
         Page<AuditoriaLogResponse> pagina = auditoriaService.listar(
-                usuarioEmail, recurso, acao, inicio, fim, pageable);
+                usuarioEmail, recurso, acao, identificadorRecurso, somenteAlteracoes, inicio, fim, pageable);
         return ResponseEntity.ok(pagina);
     }
 }

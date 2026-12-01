@@ -52,6 +52,8 @@ class AuditoriaControllerTest {
                 eq("clai@ifpb.edu.br"),
                 eq("ESTUDANTE"),
                 eq("LEITURA"),
+                eq(null),
+                eq(false),
                 eq("2026-11-01"),
                 eq("2026-11-30"),
                 any(Pageable.class)))
@@ -69,6 +71,39 @@ class AuditoriaControllerTest {
                 .andExpect(jsonPath("$.content[0].usuarioEmail").value("clai@ifpb.edu.br"))
                 .andExpect(jsonPath("$.content[0].acao").value("LEITURA"))
                 .andExpect(jsonPath("$.content[0].recurso").value("ESTUDANTE"));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void deveFiltrarPorIdentificadorRecursoESomenteAlteracoes() throws Exception {
+        AuditoriaLogResponse log = new AuditoriaLogResponse(
+                2L,
+                Instant.parse("2026-12-01T10:30:00Z"),
+                "admin@ifpb.edu.br",
+                "ATUALIZACAO",
+                "ESTUDO_CASO",
+                "202512010008",
+                "127.0.0.1",
+                "Operação: EstudoDeCasoService.atualizar | RecursoId: 202512010008");
+        when(auditoriaService.listar(
+                eq(null),
+                eq(null),
+                eq(null),
+                eq("202512010008"),
+                eq(true),
+                eq(null),
+                eq(null),
+                any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(log)));
+
+        mockMvc.perform(get("/auditoria")
+                        .header("X-API-Version", "1")
+                        .param("identificadorRecurso", "202512010008")
+                        .param("somenteAlteracoes", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(2))
+                .andExpect(jsonPath("$.content[0].identificadorRecurso").value("202512010008"))
+                .andExpect(jsonPath("$.content[0].acao").value("ATUALIZACAO"));
     }
 
     @Test
