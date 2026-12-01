@@ -103,7 +103,7 @@ export default function EstudanteDetalhePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link
           to="/estudantes"
           className="inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
@@ -180,7 +180,7 @@ export default function EstudanteDetalhePage() {
       </section>
 
       {/* Navegação por Abas do Prontuário */}
-      <div className="border-b border-slate-200">
+      <div className="border-b border-slate-200 print:hidden">
         <nav aria-label="Abas do prontuário do estudante" className="-mb-px flex flex-wrap gap-2">
           <button
             type="button"

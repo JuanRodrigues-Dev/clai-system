@@ -107,7 +107,7 @@ export default function AuditoriaPage() {
       setErro(
         extractErrorMessage(
           err,
-          'Não foi possível carregar os registros da Trilha de Auditoria. Verifique se seu perfil possui permissão ROLE_ADMIN.',
+          'Não foi possível carregar o Histórico de Auditoria. Esta visualização é restrita aos Administradores do Sistema.',
         ),
       );
     } finally {
@@ -165,19 +165,19 @@ export default function AuditoriaPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 id="titulo-trilha-auditoria" className="text-lg font-bold text-slate-900">
-                  Trilha de Auditoria e Rastreabilidade (LGPD — US 07)
+                  Histórico de Auditoria e Rastreabilidade
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                   <Lock className="size-3" aria-hidden="true" />
-                  Registro Imutável (Append-Only)
+                  Registro Protegido (LGPD)
                 </span>
               </div>
               <p className="mt-1 max-w-3xl text-sm text-slate-600">
-                Monitoramento cronológico e inviolável de leituras, criações, edições e inativações
-                em prontuários e documentos pedagógicos sensíveis da CLAI, restrito ao perfil{' '}
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-bold text-slate-800">
-                  ROLE_ADMIN
-                </code>
+                Acompanhamento cronológico de criações, atualizações, inativações e acessos em
+                prontuários e documentos pedagógicos da CLAI, com acesso restrito aos{' '}
+                <strong className="font-semibold text-slate-800">
+                  Administradores do Sistema
+                </strong>
                 .
               </p>
             </div>
@@ -238,7 +238,7 @@ export default function AuditoriaPage() {
               <option value="">Todos os recursos</option>
               {RECURSOS_DISPONIVEIS.map((rec) => (
                 <option key={rec} value={rec}>
-                  {rec}
+                  {RECURSO_LABELS[rec] ?? rec}
                 </option>
               ))}
             </select>
@@ -260,7 +260,7 @@ export default function AuditoriaPage() {
               <option value="">Todas as ações</option>
               {ACOES_DISPONIVEIS.map((ac) => (
                 <option key={ac} value={ac}>
-                  {ac}
+                  {ACAO_LABELS[ac] ?? ac}
                 </option>
               ))}
             </select>

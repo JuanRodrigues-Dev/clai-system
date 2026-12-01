@@ -83,7 +83,7 @@ export function AuditoriaProntuarioTab({
       setErro(
         extractErrorMessage(
           err,
-          'A consulta à Trilha de Auditoria deste prontuário é restrita ao perfil ROLE_ADMIN.',
+          'A consulta ao Histórico de Auditoria deste prontuário é restrita aos Administradores do Sistema.',
         ),
       );
     } finally {

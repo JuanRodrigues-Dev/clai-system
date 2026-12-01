@@ -2,77 +2,7 @@ import { useEffect, useState } from 'react'
 import { CheckCircle2, LoaderCircle, Mail, ShieldCheck, UserCheck } from 'lucide-react'
 import type { PerfilUsuario } from '../../types/auth'
 import { obterPerfilLogado } from './authService'
-
-const DESCRICAO_ROLES: Record<string, { rotulo: string; descricao: string; permissoes: string[] }> = {
-  ROLE_ADMIN: {
-    rotulo: 'Administrador Geral',
-    descricao: 'Acesso administrativo completo ao sistema da CLAI.',
-    permissoes: [
-      'Gerenciar cursos e disciplinas institucionais',
-      'Cadastrar, editar, consultar e inativar estudantes',
-      'Gerenciar estudos de caso, acompanhamentos e atendimentos',
-    ],
-  },
-  ROLE_CLAI: {
-    rotulo: 'Coordenação de Ações Inclusivas (CLAI)',
-    descricao: 'Equipe responsável pela triagem, estudo de caso e acompanhamento inclusivo.',
-    permissoes: [
-      'Cadastrar e atualizar prontuários de estudantes',
-      'Elaborar e editar Estudos de Caso',
-      'Gerenciar ciclos de acompanhamento e registrar atendimentos',
-    ],
-  },
-  ROLE_PEDAGOGICO: {
-    rotulo: 'Equipe Pedagógica / Multiprofissional',
-    descricao: 'Atuação psicopedagógica e pedagógica no suporte contínuo ao estudante.',
-    permissoes: [
-      'Registrar e atualizar Estudos de Caso',
-      'Conduzir acompanhamentos e registrar sessões de atendimento',
-    ],
-  },
-  ROLE_ASSISTENTE: {
-    rotulo: 'Assistência Estudantil',
-    descricao: 'Apoio biopsicossocial e acompanhamento multiprofissional.',
-    permissoes: [
-      'Consultar prontuários de estudantes acompanhados',
-      'Registrar atendimentos e encaminhamentos',
-    ],
-  },
-  ROLE_COORDENADOR: {
-    rotulo: 'Coordenação de Curso',
-    descricao: 'Articulação acadêmica entre o curso, docentes e a CLAI.',
-    permissoes: [
-      'Consultar estudantes acompanhados do curso',
-      'Acompanhar encaminhamentos pedagógicos e curriculares',
-    ],
-  },
-  ROLE_PROFESSOR: {
-    rotulo: 'Docente',
-    descricao: 'Professor responsável por disciplinas com estudantes acompanhados.',
-    permissoes: [
-      'Consultar orientações e necessidades de suporte do estudante',
-      'Colaborar nos registros pedagógicos das disciplinas',
-    ],
-  },
-  ROLE_DDE: {
-    rotulo: 'Diretoria de Desenvolvimento do Ensino (DDE)',
-    descricao: 'Acompanhamento institucional das ações inclusivas do campus.',
-    permissoes: [
-      'Visualizar indicadores e acompanhamentos institucionais',
-    ],
-  },
-}
-
-function formatarRole(role: string) {
-  const chave = role.startsWith('ROLE_') ? role : `ROLE_${role}`
-  return (
-    DESCRICAO_ROLES[chave] ?? {
-      rotulo: role.replace(/^ROLE_/, ''),
-      descricao: 'Perfil de acesso atribuído ao usuário no sistema.',
-      permissoes: ['Acesso autenticado às funcionalidades autorizadas para este perfil'],
-    }
-  )
-}
+import { formatarNomeRole, obterInfoRole } from '../../shared/roleLabels'
 
 export default function MeuPerfilPage() {
   const [perfil, setPerfil] = useState<PerfilUsuario | null>(null)
@@ -150,7 +80,7 @@ export default function MeuPerfilPage() {
                   key={role}
                   className="inline-flex items-center rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20"
                 >
-                  {role}
+                  {formatarNomeRole(role)}
                 </span>
               ))}
             </dd>
@@ -171,13 +101,13 @@ export default function MeuPerfilPage() {
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {dados.roles.map((role) => {
-            const info = formatarRole(role)
+            const info = obterInfoRole(role)
             return (
               <div key={role} className="rounded-xl border border-slate-200 p-5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-semibold text-slate-900">{info.rotulo}</h3>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
-                    {role}
+                  <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
+                    {info.rotuloCurto}
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm text-slate-600">{info.descricao}</p>
