@@ -571,25 +571,34 @@ export function AcompanhamentoAtendimentosTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => abrirEdicaoAcompanhamento(acompanhamento)}
-                className="px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
-              >
-                Editar Ciclo
-              </button>
               {acompanhamento.status === 'EM_ANDAMENTO' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusEncerramento('CONCLUIDO');
-                    setObservacaoEncerramento('');
-                    setExibirEncerramento((v) => !v);
-                  }}
-                  className="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer"
-                >
-                  Encerrar / Pausar Ciclo
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => abrirEdicaoAcompanhamento(acompanhamento)}
+                    className="px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
+                    Editar Ciclo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusEncerramento('CONCLUIDO');
+                      setObservacaoEncerramento('');
+                      setExibirEncerramento((v) => !v);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer"
+                  >
+                    Encerrar / Pausar Ciclo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={abrirNovoAtendimento}
+                    className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-sm cursor-pointer"
+                  >
+                    + Novo Atendimento Pontual
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
@@ -605,24 +614,18 @@ export function AcompanhamentoAtendimentosTab({
                   Reabrir Acompanhamento
                 </button>
               )}
-              <button
-                type="button"
-                onClick={abrirNovoAtendimento}
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-sm cursor-pointer"
-              >
-                + Novo Atendimento Pontual
-              </button>
             </div>
           </div>
 
           {acompanhamento.status !== 'EM_ANDAMENTO' && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
               <span>
-                Este ciclo de acompanhamento encontra-se atualmente como{' '}
-                <strong className="font-bold text-slate-900">
+                Este ciclo de acompanhamento encontra-se em modo somente leitura (
+                <strong className="font-bold">
                   {STATUS_LABELS[acompanhamento.status]?.label ?? acompanhamento.status}
                 </strong>
-                . Você pode reabri-lo a qualquer momento caso o estudante retome o suporte.
+                ). Novos atendimentos e edições ficam bloqueados até que você clique em{' '}
+                <strong>Reabrir Acompanhamento</strong>.
               </span>
             </div>
           )}
@@ -1058,16 +1061,20 @@ export function AcompanhamentoAtendimentosTab({
               <p className="text-sm font-medium text-gray-700 mb-1">
                 Nenhum atendimento pontual registrado até o momento.
               </p>
-              <p className="text-xs text-gray-500 mb-4">
-                Clique em "+ Novo Atendimento Pontual" para registrar a primeira sessão deste estudante.
-              </p>
-              <button
-                type="button"
-                onClick={abrirNovoAtendimento}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold hover:bg-blue-100 cursor-pointer"
-              >
-                + Registrar Primeiro Atendimento
-              </button>
+              {acompanhamento.status === 'EM_ANDAMENTO' && (
+                <>
+                  <p className="text-xs text-gray-500 mb-4">
+                    Clique em "+ Novo Atendimento Pontual" para registrar a primeira sessão deste estudante.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={abrirNovoAtendimento}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold hover:bg-blue-100 cursor-pointer"
+                  >
+                    + Registrar Primeiro Atendimento
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -1092,13 +1099,15 @@ export function AcompanhamentoAtendimentosTab({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => abrirEdicaoAtendimento(item)}
-                      className="self-start sm:self-auto text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                    >
-                      Editar Registro
-                    </button>
+                    {acompanhamento.status === 'EM_ANDAMENTO' && (
+                      <button
+                        type="button"
+                        onClick={() => abrirEdicaoAtendimento(item)}
+                        className="self-start sm:self-auto text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                      >
+                        Editar Registro
+                      </button>
+                    )}
                   </div>
 
                   <div>
