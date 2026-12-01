@@ -1,4 +1,4 @@
-package br.edu.ifpb.clai;
+﻿package br.edu.ifpb.clai;
 
 import br.edu.ifpb.clai.repository.AcompanhamentoRepository;
 import br.edu.ifpb.clai.repository.AlunoRepository;
@@ -10,6 +10,7 @@ import br.edu.ifpb.clai.repository.EstudoDeCasoRepository;
 import br.edu.ifpb.clai.repository.PeaDisciplinaRepository;
 import br.edu.ifpb.clai.repository.PeiRepository;
 import br.edu.ifpb.clai.repository.PlanoAcaoRepository;
+import br.edu.ifpb.clai.repository.RaiRepository;
 import br.edu.ifpb.clai.repository.RefreshTokenRepository;
 import br.edu.ifpb.clai.repository.RoleRepository;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
@@ -65,8 +66,10 @@ class ClaiBackendApplicationTests {
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
 
-	@Test
-	void contextLoads() {
-	}
+    @MockitoBean
+    private RaiRepository raiRepository;
 
+    @Test
+    void contextLoads() {
+    }
 }

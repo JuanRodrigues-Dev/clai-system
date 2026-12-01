@@ -26,7 +26,7 @@ public class Rai {
     @JoinColumn(name = "pea_disciplina_id", nullable = false)
     private PeaDisciplina peaDisciplina;
 
-    @Column(name = "frequencia_avaliada", length = 120)
+    @Column(name = "frequencia_avaliada", length = 100)
     private String frequenciaAvaliada;
 
     @Column(name = "eficacia_adaptacoes", nullable = false, columnDefinition = "text")
