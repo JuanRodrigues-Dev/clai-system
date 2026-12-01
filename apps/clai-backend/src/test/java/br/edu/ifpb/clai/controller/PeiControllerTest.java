@@ -83,8 +83,16 @@ class PeiControllerTest {
 
     @Test
     @WithMockUser(roles = "PROFESSOR")
-    void deveManterAutorizacaoAtualDoControllerDePei() throws Exception {
+    void devePermitirConsultaDePeasParaProfessorENegarEscrita() throws Exception {
         mockMvc.perform(get("/peis/1/peas").header("X-API-Version", "1"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/peis/1/peas")
+                        .header("X-API-Version", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"disciplinaId":2,"nomeProfessor":"Prof","adaptacoesMetodologicas":"A","criteriosAvaliacao":"B"}
+                                """))
                 .andExpect(status().isForbidden());
     }
 
