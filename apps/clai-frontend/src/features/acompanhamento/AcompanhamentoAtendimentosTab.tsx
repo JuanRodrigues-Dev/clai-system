@@ -13,6 +13,7 @@ import { extractErrorMessage } from '../../shared/errorHelper';
 interface AcompanhamentoAtendimentosTabProps {
   matricula: string;
   nomeEstudante: string;
+  onStatusAlterado?: () => void;
 }
 
 const STATUS_LABELS: Record<string, { label: string; badgeClass: string }> = {
@@ -41,6 +42,7 @@ const STATUS_LABELS: Record<string, { label: string; badgeClass: string }> = {
 export function AcompanhamentoAtendimentosTab({
   matricula,
   nomeEstudante,
+  onStatusAlterado,
 }: AcompanhamentoAtendimentosTabProps) {
   const hojeIso = new Date().toISOString().slice(0, 10);
 
@@ -166,6 +168,7 @@ export function AcompanhamentoAtendimentosTab({
         setMensagemSucesso('Ciclo de acompanhamento iniciado com sucesso!');
       }
       setExibirFormAcompanhamento(false);
+      onStatusAlterado?.();
     } catch (err) {
       setErroGeral(
         extractErrorMessage(err, 'Não foi possível salvar os dados do acompanhamento.'),
@@ -204,6 +207,7 @@ export function AcompanhamentoAtendimentosTab({
       setAcompanhamento(salvo);
       setExibirEncerramento(false);
       setObservacaoEncerramento('');
+      onStatusAlterado?.();
       setMensagemSucesso(
         novoStatus === 'EM_ANDAMENTO'
           ? 'Ciclo de acompanhamento reaberto com sucesso!'

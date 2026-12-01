@@ -8,12 +8,15 @@ import {
   GraduationCap,
   Hash,
   LoaderCircle,
+  Lock,
   Pencil,
   ShieldCheck,
   User,
 } from 'lucide-react'
 import type { Estudante } from '../../types/estudante'
+import type { AcompanhamentoResponse } from '../../types/acompanhamento'
 import { buscarEstudantePorMatricula } from './estudanteService'
+import { acompanhamentoService } from '../acompanhamento/acompanhamentoService'
 import { EstudoCasoTab } from '../estudo-caso/EstudoCasoTab'
 import { AcompanhamentoAtendimentosTab } from '../acompanhamento/AcompanhamentoAtendimentosTab'
 import { DocumentosPedagogicosTab } from '../documentos/DocumentosPedagogicosTab'
@@ -32,6 +35,7 @@ export default function EstudanteDetalhePage() {
   const { matricula } = useParams<{ matricula: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const [estudante, setEstudante] = useState<Estudante | null>(null)
+  const [acompanhamento, setAcompanhamento] = useState<AcompanhamentoResponse | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
@@ -41,13 +45,27 @@ export default function EstudanteDetalhePage() {
     setSearchParams({ aba: novaAba }, { replace: true })
   }
 
+  const carregarAcompanhamento = useCallback(async () => {
+    if (!matricula) return
+    try {
+      const acomp = await acompanhamentoService.buscarPorMatricula(matricula)
+      setAcompanhamento(acomp)
+    } catch {
+      setAcompanhamento(null)
+    }
+  }, [matricula])
+
   const carregarEstudante = useCallback(async () => {
     if (!matricula) return
     setCarregando(true)
     setErro('')
     try {
-      const dados = await buscarEstudantePorMatricula(matricula)
+      const [dados, acomp] = await Promise.all([
+        buscarEstudantePorMatricula(matricula),
+        acompanhamentoService.buscarPorMatricula(matricula).catch(() => null),
+      ])
       setEstudante(dados)
+      setAcompanhamento(acomp)
     } catch {
       setErro('Não foi possível carregar os dados do estudante.')
     } finally {
@@ -58,6 +76,9 @@ export default function EstudanteDetalhePage() {
   useEffect(() => {
     carregarEstudante()
   }, [carregarEstudante])
+
+  const somenteLeitura =
+    acompanhamento !== null && acompanhamento.status !== 'EM_ANDAMENTO'
 
   if (carregando) {
     return (
@@ -112,14 +133,39 @@ export default function EstudanteDetalhePage() {
           Voltar para a lista de estudantes
         </Link>
 
-        <Link
-          to={`/estudantes/${encodeURIComponent(estudante.matricula)}/editar`}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-        >
-          <Pencil className="size-3.5" aria-hidden="true" />
-          Editar dados cadastrais
-        </Link>
+        {!somenteLeitura && (
+          <Link
+            to={`/estudantes/${encodeURIComponent(estudante.matricula)}/editar`}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+          >
+            <Pencil className="size-3.5" aria-hidden="true" />
+            Editar dados cadastrais
+          </Link>
+        )}
       </div>
+
+      {somenteLeitura && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 print:hidden">
+          <div className="flex items-center gap-2.5">
+            <Lock className="size-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <span>
+              <strong>Prontuário em modo somente leitura:</strong> o ciclo de acompanhamento deste
+              estudante está encerrado/pausado. Reabra o ciclo na aba{' '}
+              <strong>Acompanhamento e Atendimentos</strong> para voltar a editar dados ou
+              documentos.
+            </span>
+          </div>
+          {abaAtiva !== 'acompanhamento' && (
+            <button
+              type="button"
+              onClick={() => selecionarAba('acompanhamento')}
+              className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 font-semibold text-amber-900 transition hover:bg-amber-100"
+            >
+              Ir para Acompanhamento
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Cabeçalho Institucional do Prontuário */}
       <section
@@ -251,6 +297,7 @@ export default function EstudanteDetalhePage() {
             matricula={estudante.matricula}
             nomeEstudante={estudante.nome}
             cursoEstudante={estudante.curso}
+            somenteLeitura={somenteLeitura}
           />
         )}
 
@@ -258,6 +305,7 @@ export default function EstudanteDetalhePage() {
           <AcompanhamentoAtendimentosTab
             matricula={estudante.matricula}
             nomeEstudante={estudante.nome}
+            onStatusAlterado={() => void carregarAcompanhamento()}
           />
         )}
 
@@ -266,6 +314,7 @@ export default function EstudanteDetalhePage() {
             matricula={estudante.matricula}
             nomeEstudante={estudante.nome}
             cursoEstudante={estudante.curso}
+            somenteLeitura={somenteLeitura}
           />
         )}
 
