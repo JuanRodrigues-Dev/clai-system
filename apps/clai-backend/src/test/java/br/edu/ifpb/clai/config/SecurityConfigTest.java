@@ -50,6 +50,26 @@ class SecurityConfigTest {
             return ResponseEntity.ok().build();
         }
 
+        @PostMapping("/auth/login")
+        ResponseEntity<Void> login() {
+            return ResponseEntity.ok().build();
+        }
+
+        @PostMapping("/auth/refresh")
+        ResponseEntity<Void> refresh() {
+            return ResponseEntity.ok().build();
+        }
+
+        @PostMapping("/auth/logout")
+        ResponseEntity<Void> logout() {
+            return ResponseEntity.noContent().build();
+        }
+
+        @GetMapping("/auth/me")
+        ResponseEntity<Void> authMe() {
+            return ResponseEntity.ok().build();
+        }
+
         @GetMapping("/actuator/health")
         ResponseEntity<String> publicHealth() {
             return ResponseEntity.ok("UP");
@@ -113,6 +133,11 @@ class SecurityConfigTest {
                 .andReturn();
 
         assertThat(result.getRequest().getSession(false)).isNull();
+
+        mockMvc.perform(post("/auth/login")).andExpect(status().isOk());
+        mockMvc.perform(post("/auth/refresh")).andExpect(status().isOk());
+        mockMvc.perform(post("/auth/logout")).andExpect(status().isNoContent());
+        mockMvc.perform(get("/auth/me")).andExpect(status().isUnauthorized());
     }
 
     @Test

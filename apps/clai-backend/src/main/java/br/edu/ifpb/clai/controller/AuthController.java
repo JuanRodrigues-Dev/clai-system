@@ -1,6 +1,7 @@
 package br.edu.ifpb.clai.controller;
 
 import br.edu.ifpb.clai.model.dto.LoginRequest;
+import br.edu.ifpb.clai.model.dto.RefreshTokenRequest;
 import br.edu.ifpb.clai.model.dto.TokenResponse;
 import br.edu.ifpb.clai.model.dto.UsuarioMeResponse;
 import br.edu.ifpb.clai.service.AuthService;
@@ -25,6 +26,17 @@ public class AuthController {
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         TokenResponse response = authService.autenticar(request);
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping(value = "/auth/refresh", version = "1")
+    public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return ResponseEntity.ok(authService.renovar(request));
+    }
+
+    @PostMapping(value = "/auth/logout", version = "1")
+    public ResponseEntity<Void> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping(value = "/auth/me", version = "1")
