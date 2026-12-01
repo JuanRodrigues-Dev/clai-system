@@ -13,6 +13,11 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @EntityGraph(attributePaths = "roles")
     Optional<Usuario> findByEmail(String email);
 
+    boolean existsByEmailIgnoreCase(String email);
+
+    @EntityGraph(attributePaths = "roles")
+    List<Usuario> findAllByOrderByEmailAsc();
+
     @Query(
             value = """
                     SELECT r.nome
