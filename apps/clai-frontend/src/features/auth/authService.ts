@@ -1,7 +1,23 @@
 import { http } from '../../api/http'
 import type { AuthTokens, LoginRequest, LoginResponse, PerfilUsuario } from '../../types/auth'
 
+let cachePerfil: { token: string; dados: PerfilUsuario } | null = null
+let promessaPerfilEmAndamento: Promise<PerfilUsuario> | null = null
+
+export function limparCachePerfil(): void {
+  cachePerfil = null
+  promessaPerfilEmAndamento = null
+}
+
+export function preAquecerServidor(): void {
+  if (import.meta.env.VITE_USE_MOCK === 'true') return
+  void http.get('/actuator/health', { timeout: 60000 }).catch(() => {
+    // Pré-aquecimento silencioso: falhas não bloqueiam a tela de login.
+  })
+}
+
 export async function login(data: LoginRequest): Promise<AuthTokens> {
+  limparCachePerfil()
   // mock só para desenvolvimento
   if (import.meta.env.VITE_USE_MOCK === 'true') {
     await new Promise((resolve) => setTimeout(resolve, 400))
@@ -30,6 +46,7 @@ export async function encerrarSessaoServidor(refreshToken: string): Promise<void
 }
 
 export async function finalizarSessao(refreshToken: string | null): Promise<void> {
+  limparCachePerfil()
   localStorage.removeItem('token')
   localStorage.removeItem('refreshToken')
 
@@ -80,17 +97,34 @@ export async function obterPerfilLogado(): Promise<PerfilUsuario> {
     return extrairPerfilDoToken(token)
   }
 
-  try {
-    const response = await http.get<PerfilUsuario>('/auth/me')
-    return {
-      ...response.data,
-      ativo: response.data.ativo ?? true,
-      roles:
-        Array.isArray(response.data.roles) && response.data.roles.length > 0
-          ? response.data.roles
-          : ['ROLE_ADMIN'],
-    }
-  } catch {
-    return extrairPerfilDoToken(token)
+  if (token && cachePerfil?.token === token) {
+    return cachePerfil.dados
   }
+
+  if (promessaPerfilEmAndamento) {
+    return promessaPerfilEmAndamento
+  }
+
+  promessaPerfilEmAndamento = http
+    .get<PerfilUsuario>('/auth/me')
+    .then((response) => {
+      const perfilNormalizado: PerfilUsuario = {
+        ...response.data,
+        ativo: response.data.ativo ?? true,
+        roles:
+          Array.isArray(response.data.roles) && response.data.roles.length > 0
+            ? response.data.roles
+            : ['ROLE_ADMIN'],
+      }
+      if (token) {
+        cachePerfil = { token, dados: perfilNormalizado }
+      }
+      return perfilNormalizado
+    })
+    .catch(() => extrairPerfilDoToken(token))
+    .finally(() => {
+      promessaPerfilEmAndamento = null
+    })
+
+  return promessaPerfilEmAndamento
 }
