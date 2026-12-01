@@ -10,5 +10,7 @@ public interface PlanoAcaoRepository extends JpaRepository<PlanoDeAcao, Long> {
 
     Optional<PlanoDeAcao> findByAcompanhamentoAlunoMatricula(String matricula);
 
+    Optional<PlanoDeAcao> findFirstByAcompanhamentoAlunoMatriculaOrderByAtualizadoEmDesc(String matricula);
+
     boolean existsByAcompanhamentoIdAndSemestreVigencia(Long acompanhamentoId, String semestreVigencia);
 }
