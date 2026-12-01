@@ -102,13 +102,12 @@ export interface RaiRequest {
 export interface RaiResponse {
   id: number;
   peaDisciplinaId: number;
-  disciplinaNome?: string;
-  nomeProfessor?: string;
+  disciplinaNome: string;
+  nomeProfessor: string;
   frequenciaAvaliada?: string | null;
   eficaciaAdaptacoes: string;
   parecerDocente: string;
   ajustesRecomendados?: string | null;
   dataAvaliacao: string;
-  criadoEm?: string;
-  atualizadoEm?: string;
+  criadoEm: string;
 }
