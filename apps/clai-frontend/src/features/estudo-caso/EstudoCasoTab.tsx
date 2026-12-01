@@ -7,12 +7,14 @@ interface EstudoCasoTabProps {
   matricula: string;
   nomeEstudante: string;
   cursoEstudante: string;
+  somenteLeitura?: boolean;
 }
 
 export function EstudoCasoTab({
   matricula,
   nomeEstudante,
   cursoEstudante,
+  somenteLeitura = false,
 }: EstudoCasoTabProps) {
   const [estudo, setEstudo] = useState<EstudoDeCasoResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -657,13 +659,15 @@ export function EstudoCasoTab({
         <p className="text-sm text-gray-500 max-w-xl mx-auto mb-6">
           O Estudo de Caso (Anexo II da Resolução AR 57/2023 - IFPB) é a etapa inicial de acolhimento e investigação multiprofissional para identificar necessidades educacionais específicas e subsidiar o acompanhamento e o PEI.
         </p>
-        <button
-          type="button"
-          onClick={iniciarCadastro}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm cursor-pointer"
-        >
-          + Registrar Estudo de Caso
-        </button>
+        {!somenteLeitura && (
+          <button
+            type="button"
+            onClick={iniciarCadastro}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors shadow-sm cursor-pointer"
+          >
+            + Registrar Estudo de Caso
+          </button>
+        )}
       </div>
     );
   }
@@ -700,13 +704,15 @@ export function EstudoCasoTab({
             </h2>
           </div>
 
-          <button
-            type="button"
-            onClick={() => iniciarEdicao(estudo)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-sm font-semibold hover:bg-blue-100 transition-colors cursor-pointer"
-          >
-            Editar Estudo de Caso
-          </button>
+          {!somenteLeitura && (
+            <button
+              type="button"
+              onClick={() => iniciarEdicao(estudo)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-blue-200 bg-blue-50 text-blue-700 text-sm font-semibold hover:bg-blue-100 transition-colors cursor-pointer"
+            >
+              Editar Estudo de Caso
+            </button>
+          )}
         </div>
 
         {/* Metadados da Reunião */}

@@ -24,6 +24,7 @@ interface PlanoAcaoSectionProps {
   matricula: string;
   nomeEstudante: string;
   acompanhamento: AcompanhamentoResponse | null;
+  somenteLeitura?: boolean;
 }
 
 const STATUS_PLANO_LABELS: Record<
@@ -64,6 +65,7 @@ export function PlanoAcaoSection({
   matricula,
   nomeEstudante,
   acompanhamento,
+  somenteLeitura = false,
 }: PlanoAcaoSectionProps) {
   const [plano, setPlano] = useState<PlanoAcaoResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -219,7 +221,7 @@ export function PlanoAcaoSection({
           </div>
         </div>
 
-        {!loading && !exibirForm && (
+        {!loading && !exibirForm && !somenteLeitura && (
           <div>
             {plano ? (
               <button
@@ -525,14 +527,16 @@ export function PlanoAcaoSection({
             Após a conclusão do Estudo de Caso e abertura do Acompanhamento, emita o Plano de Ação
             da CLAI para formalizar os apoios institucionais do semestre letivo.
           </p>
-          <button
-            type="button"
-            onClick={abrirCriacao}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 focus:outline-none"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Emitir Plano de Ação Agora
-          </button>
+          {!somenteLeitura && (
+            <button
+              type="button"
+              onClick={abrirCriacao}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 focus:outline-none"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Emitir Plano de Ação Agora
+            </button>
+          )}
         </div>
       )}
     </section>
