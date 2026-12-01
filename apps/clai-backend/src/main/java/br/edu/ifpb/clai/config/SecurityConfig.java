@@ -43,7 +43,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/auth/login", "/auth/**", "/v1/auth/**", "/actuator/health", "/error").permitAll()
+                        .requestMatchers("/auth/login", "/auth/refresh", "/auth/logout", "/v1/auth", "/actuator/health", "/error").permitAll()
                         .requestMatchers("/auditoria/**").hasRole("ADMIN")
                         .requestMatchers("/rais/**").hasAnyRole("PROFESSOR", "CLAI", "ADMIN")
                         .anyRequest().authenticated())

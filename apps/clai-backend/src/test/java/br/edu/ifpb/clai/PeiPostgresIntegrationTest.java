@@ -7,6 +7,8 @@ import br.edu.ifpb.clai.model.dto.*;
 import br.edu.ifpb.clai.repository.*;
 import br.edu.ifpb.clai.service.PeaDisciplinaService;
 import br.edu.ifpb.clai.service.PeiService;
+import br.edu.ifpb.clai.service.AuthService;
+import br.edu.ifpb.clai.service.RefreshTokenService;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,10 @@ class PeiPostgresIntegrationTest {
     @Autowired PeiRepository peiRepository;
     @Autowired PeaDisciplinaRepository peaRepository;
     @Autowired AuditoriaLogRepository auditoriaRepository;
+    @Autowired UsuarioRepository usuarioRepository;
+    @Autowired RefreshTokenRepository refreshTokenRepository;
+    @Autowired RefreshTokenService refreshTokenService;
+    @Autowired AuthService authService;
 
     private Aluno aluno;
     private Disciplina disciplina;
@@ -106,5 +112,20 @@ class PeiPostgresIntegrationTest {
         assertThat(persistido.getRecurso()).isEqualTo("PEI");
         assertThat(persistido.getIdentificadorRecurso()).isEqualTo("original");
         assertThat(persistido.getDetalhes()).isEqualTo("registro original");
+    }
+
+    @Test
+    void refreshTokenPersistidoEAtualizadoComRotacaoNoPostgres() {
+        Usuario usuario = usuarioRepository.saveAndFlush(new Usuario("refresh-" + UUID.randomUUID() + "@ifpb.edu.br", "hash"));
+        String anterior = refreshTokenService.emitir(usuario);
+
+        TokenResponse resposta = authService.renovar(new RefreshTokenRequest(anterior));
+
+        assertThat(refreshTokenRepository.findByTokenForUpdate(anterior).orElseThrow().isRevogado()).isTrue();
+        RefreshToken novo = refreshTokenRepository.findByTokenForUpdate(resposta.refreshToken()).orElseThrow();
+        assertThat(novo.isRevogado()).isFalse();
+        assertThat(novo.getUsuario().getId()).isEqualTo(usuario.getId());
+        assertThat(novo.getExpiraEm()).isAfter(java.time.Instant.now().plusSeconds(6 * 24 * 60 * 60));
+        assertThat(resposta.token()).isNotBlank();
     }
 }
