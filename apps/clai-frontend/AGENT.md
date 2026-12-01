@@ -89,16 +89,18 @@ Novas funcionalidades (estudo de caso, atendimento etc.) ganham a sua pasta em
 | `*`                 | —          | redireciona para `/inicio`                   |
  
 - Rotas protegidas usam `ProtectedRoute` e ficam dentro do `Layout`.
-- O token fica em `localStorage` (chave `token`), gerenciado por `AuthProvider`
+- Os tokens ficam em `localStorage` (chaves `token` e `refreshToken`), gerenciados por `AuthProvider`
   (`signIn`, `signOut`). Isso é simples, mas vulnerável a XSS; registrar a
   decisão no README/docs e rever se o back passar a usar cookie `HttpOnly`.
 - O `http.ts` anexa `Authorization: Bearer <token>` e, em resposta 401 fora do
-  login, limpa o token e volta para `/login`.
+  login, tenta renovar uma vez com o refresh token e repete a chamada. Em caso
+  de refresh 401, limpa a sessão e volta para `/login`.
 - **O front só esconde telas; a autorização real é do backend.** Nunca tratar a
   ocultação de um botão como controle de acesso.
 ## 7. Contrato da API (integrado com o backend)
  
-- `POST /api/auth/login` com `{ username, password }` (`username` recebe o e-mail e é aceito via `@JsonAlias` no backend), retorna `200 { token }` ou `401` (sem revelar se o usuário existe).
+- `POST /api/auth/login` com `{ username, password }` (`username` recebe o e-mail e é aceito via `@JsonAlias` no backend), retorna `200 { token, refreshToken }` ou `401` (sem revelar se o usuário existe).
+- Issue #195: `POST /api/auth/refresh` recebe `{ refreshToken }` e retorna `200 { token, refreshToken }` com refresh rotacionado; token inválido, expirado ou revogado retorna `401`, corpo inválido retorna `400`. `POST /api/auth/logout` recebe `{ refreshToken }` e retorna `204`; token desconhecido retorna `401`. Ambos usam versão 1 por `X-API-Version`, e o backend assume versão 1 se o header não vier.
 - `GET /api/v1/aluno?page={p}&size={s}` retorna página do Spring (`content`, metadados em `page` ou na raiz), ordenada por `nome` e contendo apenas estudantes com `ativo = true`. A tela usa página iniciando em `1` e converte para `0-based` na chamada.
 - `POST /api/v1/aluno` com `{ matricula, nome, curso, origemIdentificacao }` retorna `201` com o estudante criado, `400` para dados inválidos ou `409` em duplicidade de matrícula (lança `EstudanteDuplicadoError`).
 - `InicioPage` consulta `listarEstudantes(1, 1)` para exibir o total real (`totalElements`) retornado pelo backend.
@@ -192,6 +194,8 @@ Concluído (entregue no código):
 - Issue #91: integração do frontend com a API real (`/auth/login` e
   `/v1/aluno`), paginação no servidor, contagem real no Início, remoção dos
   dados fictícios de estudantes e tratamento de matrícula duplicada (`409`)
+- Issue #196: armazenamento do par de tokens, renovação compartilhada no
+  interceptor e revogação no logout.
 
 Próximos passos:
  
@@ -202,4 +206,4 @@ Próximos passos:
 Em aberto:
  
 - Fonte única do app (Inter ou Plus Jakarta Sans)
-- Testes automatizados do front (ainda não há)
+- Cobertura automatizada do front ainda é parcial; Vitest foi configurado na issue #196 para testes focados de autenticação (`npm test`).

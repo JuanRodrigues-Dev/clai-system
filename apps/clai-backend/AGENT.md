@@ -25,6 +25,21 @@ br.edu.ifpb.clai
 - O `controller` não retorna entidades; use DTOs.
 - Nomes: `<Entidade>Controller`, `<Entidade>Service`, `<Entidade>Repository`.
 
+## Banco de dados
+
+- Migrações Flyway ficam em `src/main/resources/db/migration`, no formato `V{n}__descricao.sql`.
+- Nunca altere uma migração já aplicada; crie a próxima versão.
+- A `V6__criar_tabela_plano_acao.sql` cria `plano_acao` (FK para `acompanhamento`), mapeada pela entidade `PlanoDeAcao` e pelo enum `StatusPlanoAcao` (`RASCUNHO`, `ATIVO`, `REVISADO`).
+- Os contratos do Plano de Ação são `PlanoAcaoRequest`, `PlanoAcaoResponse` e `PlanoAcaoUpdateRequest` em `model/dto`; o acesso a dados fica em `PlanoAcaoRepository`.
+
+## Plano de Ação
+
+- `PlanoAcaoService` localiza o acompanhamento por `acompanhamentoId` ou `matriculaAluno`, exige aluno ativo e impede duplicidade por acompanhamento + semestre.
+- `PlanoAcaoController` expõe, com `version = "1"` e perfis `CLAI`, `ADMIN` e `PEDAGOGICO`:
+    - `POST /planos-acao`
+    - `GET /planos-acao/aluno/{matricula}`
+    - `PUT /planos-acao/{id}`
+
 ## Regras de comportamento
 
 - Siga o padrão das classes existentes na mesma camada antes de criar algo novo.

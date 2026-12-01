@@ -1,18 +1,45 @@
 import { http } from '../../api/http'
-import type { LoginRequest, LoginResponse, PerfilUsuario } from '../../types/auth'
+import type { AuthTokens, LoginRequest, LoginResponse, PerfilUsuario } from '../../types/auth'
 
-export async function login(data: LoginRequest): Promise<string> {
-  // mock só para desenvolvimento, enquanto o backend não tem autenticação
+export async function login(data: LoginRequest): Promise<AuthTokens> {
+  // mock só para desenvolvimento
   if (import.meta.env.VITE_USE_MOCK === 'true') {
     await new Promise((resolve) => setTimeout(resolve, 400))
     if (data.username === 'admin' && data.password === 'mock') {
-      return 'token-falso'
+      return { token: 'token-falso', refreshToken: 'refresh-token-falso' }
     }
     throw Object.assign(new Error('Unauthorized'), { response: { status: 401 } })
   }
 
   const response = await http.post<LoginResponse>('/auth/login', data)
-  return response.data.token
+  return response.data
+}
+
+export function salvarTokens(tokens: AuthTokens): void {
+  localStorage.setItem('token', tokens.token)
+  localStorage.setItem('refreshToken', tokens.refreshToken)
+}
+
+export async function renovarSessao(refreshToken: string): Promise<AuthTokens> {
+  const response = await http.post<LoginResponse>('/auth/refresh', { refreshToken })
+  return response.data
+}
+
+export async function encerrarSessaoServidor(refreshToken: string): Promise<void> {
+  await http.post('/auth/logout', { refreshToken })
+}
+
+export async function finalizarSessao(refreshToken: string | null): Promise<void> {
+  localStorage.removeItem('token')
+  localStorage.removeItem('refreshToken')
+
+  if (!refreshToken || import.meta.env.VITE_USE_MOCK === 'true') return
+
+  try {
+    await encerrarSessaoServidor(refreshToken)
+  } catch {
+    // O encerramento local permanece imediato mesmo se o servidor falhar.
+  }
 }
 
 function extrairPerfilDoToken(token: string): PerfilUsuario {

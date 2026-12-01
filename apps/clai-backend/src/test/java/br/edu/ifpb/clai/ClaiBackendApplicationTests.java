@@ -3,9 +3,15 @@ package br.edu.ifpb.clai;
 import br.edu.ifpb.clai.repository.AcompanhamentoRepository;
 import br.edu.ifpb.clai.repository.AlunoRepository;
 import br.edu.ifpb.clai.repository.AtendimentoRepository;
+import br.edu.ifpb.clai.repository.AuditoriaLogRepository;
 import br.edu.ifpb.clai.repository.CursoRepository;
 import br.edu.ifpb.clai.repository.DisciplinaRepository;
 import br.edu.ifpb.clai.repository.EstudoDeCasoRepository;
+import br.edu.ifpb.clai.repository.PeaDisciplinaRepository;
+import br.edu.ifpb.clai.repository.PeiRepository;
+import br.edu.ifpb.clai.repository.PlanoAcaoRepository;
+import br.edu.ifpb.clai.repository.RefreshTokenRepository;
+import br.edu.ifpb.clai.repository.RoleRepository;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,6 +46,24 @@ class ClaiBackendApplicationTests {
 
     @MockitoBean
     private UsuarioRepository usuarioRepository;
+
+    @MockitoBean
+    private RoleRepository roleRepository;
+
+    @MockitoBean
+    private AuditoriaLogRepository auditoriaLogRepository;
+
+    @MockitoBean
+    private PeiRepository peiRepository;
+
+    @MockitoBean
+    private PeaDisciplinaRepository peaDisciplinaRepository;
+
+    @MockitoBean
+    private PlanoAcaoRepository planoAcaoRepository;
+
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
 
 	@Test
 	void contextLoads() {
