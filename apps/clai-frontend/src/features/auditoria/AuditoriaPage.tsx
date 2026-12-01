@@ -26,6 +26,7 @@ const RECURSOS_DISPONIVEIS = [
   'RAI',
   'CURSO',
   'DISCIPLINA',
+  'USUARIO',
 ];
 
 const ACOES_DISPONIVEIS = ['LEITURA', 'CRIACAO', 'ATUALIZACAO', 'INATIVACAO'];
@@ -55,6 +56,7 @@ const RECURSO_LABELS: Record<string, string> = {
   RAI: 'Relatório RAI',
   CURSO: 'Curso',
   DISCIPLINA: 'Disciplina',
+  USUARIO: 'Usuário / Acesso',
 };
 
 function formatarTimestamp(iso?: string): string {

@@ -10,6 +10,7 @@ import EstudanteDetalhePage from './features/estudantes/EstudanteDetalhePage'
 import ProntuariosPage from './features/estudantes/ProntuariosPage'
 import InformacoesAcademicasPage from './features/academico/InformacoesAcademicasPage'
 import AuditoriaPage from './features/auditoria/AuditoriaPage'
+import UsuariosPage from './features/usuarios/UsuariosPage'
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/prontuarios" element={<ProntuariosPage />} />
           <Route path="/informacoes-academicas" element={<InformacoesAcademicasPage />} />
           <Route path="/auditoria" element={<AuditoriaPage />} />
+          <Route path="/usuarios" element={<UsuariosPage />} />
           <Route path="/perfil" element={<MeuPerfilPage />} />
         </Route>
       </Route>
