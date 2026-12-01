@@ -37,6 +37,26 @@ const ACAO_BADGES: Record<string, string> = {
   INATIVACAO: 'bg-red-50 text-red-700 border-red-200',
 };
 
+const ACAO_LABELS: Record<string, string> = {
+  LEITURA: 'Leitura',
+  CRIACAO: 'Criação',
+  ATUALIZACAO: 'Atualização',
+  INATIVACAO: 'Inativação',
+};
+
+const RECURSO_LABELS: Record<string, string> = {
+  ESTUDANTE: 'Estudante',
+  ESTUDO_CASO: 'Estudo de Caso',
+  ACOMPANHAMENTO: 'Acompanhamento',
+  ATENDIMENTO: 'Atendimento',
+  PLANO_ACAO: 'Plano de Ação',
+  PEI: 'PEI',
+  PEA_DISCIPLINA: 'PEA por Disciplina',
+  RAI: 'Relatório RAI',
+  CURSO: 'Curso',
+  DISCIPLINA: 'Disciplina',
+};
+
 function formatarTimestamp(iso?: string): string {
   if (!iso) return '—';
   const data = new Date(iso);
@@ -379,10 +399,9 @@ export default function AuditoriaPage() {
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-bold uppercase tracking-wider text-slate-600">
                   <th className="px-4 py-3.5">Data / Hora</th>
                   <th className="px-4 py-3.5">Usuário Responsável</th>
-                  <th className="px-4 py-3.5">Ação</th>
-                  <th className="px-4 py-3.5">Recurso</th>
-                  <th className="px-4 py-3.5">Identificador</th>
-                  <th className="px-4 py-3.5">Origem / Detalhes</th>
+                  <th className="px-4 py-3.5">Operação</th>
+                  <th className="px-4 py-3.5">Módulo / Documento</th>
+                  <th className="px-4 py-3.5">Identificador / Matrícula</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -407,22 +426,14 @@ export default function AuditoriaPage() {
                         <span
                           className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeClass}`}
                         >
-                          {item.acao}
+                          {ACAO_LABELS[item.acao] ?? item.acao}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs font-bold text-slate-800">
-                        {item.recurso}
+                        {RECURSO_LABELS[item.recurso] ?? item.recurso}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-slate-600">
                         {item.identificadorRecurso || '—'}
-                      </td>
-                      <td className="px-4 py-3.5 text-xs text-slate-600">
-                        <div className="max-w-md truncate" title={item.detalhes ?? ''}>
-                          {item.detalhes || 'Operação registrada via interceptor AOP'}
-                        </div>
-                        {item.ipOrigem && (
-                          <span className="text-[11px] text-slate-400">IP: {item.ipOrigem}</span>
-                        )}
                       </td>
                     </tr>
                   );

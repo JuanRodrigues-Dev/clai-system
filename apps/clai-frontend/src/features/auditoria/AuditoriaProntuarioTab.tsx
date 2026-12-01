@@ -24,6 +24,26 @@ const ACAO_BADGES: Record<string, string> = {
   INATIVACAO: 'bg-red-50 text-red-700 border-red-200',
 };
 
+const ACAO_LABELS: Record<string, string> = {
+  LEITURA: 'Leitura',
+  CRIACAO: 'Criação',
+  ATUALIZACAO: 'Atualização',
+  INATIVACAO: 'Inativação',
+};
+
+const RECURSO_LABELS: Record<string, string> = {
+  ESTUDANTE: 'Estudante',
+  ESTUDO_CASO: 'Estudo de Caso',
+  ACOMPANHAMENTO: 'Acompanhamento',
+  ATENDIMENTO: 'Atendimento',
+  PLANO_ACAO: 'Plano de Ação',
+  PEI: 'PEI',
+  PEA_DISCIPLINA: 'PEA por Disciplina',
+  RAI: 'Relatório RAI',
+  CURSO: 'Curso',
+  DISCIPLINA: 'Disciplina',
+};
+
 function formatarTimestamp(iso?: string): string {
   if (!iso) return '—';
   const data = new Date(iso);
@@ -194,11 +214,9 @@ export function AuditoriaProntuarioTab({
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 font-bold uppercase tracking-wider text-slate-600">
                   <th className="px-4 py-3">Data / Hora</th>
-                  <th className="px-4 py-3">Usuário</th>
+                  <th className="px-4 py-3">Usuário Responsável</th>
                   <th className="px-4 py-3">Operação</th>
-                  <th className="px-4 py-3">Módulo</th>
-                  <th className="px-4 py-3">Resumo Seguro</th>
-                  <th className="px-4 py-3">IP</th>
+                  <th className="px-4 py-3">Módulo / Documento</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -218,20 +236,16 @@ export function AuditoriaProntuarioTab({
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
                           ACAO_BADGES[item.acao] ??
                           'border-slate-200 bg-slate-100 text-slate-700'
                         }`}
                       >
-                        {item.acao}
+                        {ACAO_LABELS[item.acao] ?? item.acao}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-semibold text-slate-700">{item.recurso}</td>
-                    <td className="max-w-md px-4 py-3 text-slate-600">
-                      {item.detalhes ?? '—'}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] text-slate-500">
-                      {item.ipOrigem ?? '—'}
+                    <td className="px-4 py-3 font-semibold text-slate-700">
+                      {RECURSO_LABELS[item.recurso] ?? item.recurso}
                     </td>
                   </tr>
                 ))}
