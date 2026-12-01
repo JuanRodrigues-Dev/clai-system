@@ -15,8 +15,11 @@ import {
 } from 'lucide-react'
 import type { Estudante } from '../../types/estudante'
 import type { AcompanhamentoResponse } from '../../types/acompanhamento'
+import type { PerfilUsuario } from '../../types/auth'
 import { buscarEstudantePorMatricula } from './estudanteService'
 import { acompanhamentoService } from '../acompanhamento/acompanhamentoService'
+import { obterPerfilLogado } from '../auth/authService'
+import { possuiRoleAdmin } from '../../shared/roleLabels'
 import { EstudoCasoTab } from '../estudo-caso/EstudoCasoTab'
 import { AcompanhamentoAtendimentosTab } from '../acompanhamento/AcompanhamentoAtendimentosTab'
 import { DocumentosPedagogicosTab } from '../documentos/DocumentosPedagogicosTab'
@@ -36,10 +39,25 @@ export default function EstudanteDetalhePage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [estudante, setEstudante] = useState<Estudante | null>(null)
   const [acompanhamento, setAcompanhamento] = useState<AcompanhamentoResponse | null>(null)
+  const [perfil, setPerfil] = useState<PerfilUsuario | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState('')
 
-  const abaAtiva = normalizarAba(searchParams.get('aba'))
+  useEffect(() => {
+    let ativo = true
+    obterPerfilLogado()
+      .then((dados) => {
+        if (ativo) setPerfil(dados)
+      })
+      .catch(() => {})
+    return () => {
+      ativo = false
+    }
+  }, [])
+
+  const isAdmin = perfil ? possuiRoleAdmin(perfil.roles) : false
+  const abaBruta = normalizarAba(searchParams.get('aba'))
+  const abaAtiva: AbaProntuario = abaBruta === 'auditoria' && !isAdmin ? 'estudo-caso' : abaBruta
 
   function selecionarAba(novaAba: AbaProntuario) {
     setSearchParams({ aba: novaAba }, { replace: true })
@@ -273,20 +291,22 @@ export default function EstudanteDetalhePage() {
             Documentos Pedagógicos
           </button>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={abaAtiva === 'auditoria'}
-            onClick={() => selecionarAba('auditoria')}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition focus:outline-none ${
-              abaAtiva === 'auditoria'
-                ? 'border-blue-600 text-blue-600'
-                : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
-            }`}
-          >
-            <ShieldCheck className="size-4" aria-hidden="true" />
-            Auditoria
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={abaAtiva === 'auditoria'}
+              onClick={() => selecionarAba('auditoria')}
+              className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition focus:outline-none ${
+                abaAtiva === 'auditoria'
+                  ? 'border-blue-600 text-blue-600'
+                  : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
+              }`}
+            >
+              <ShieldCheck className="size-4" aria-hidden="true" />
+              Auditoria
+            </button>
+          )}
         </nav>
       </div>
 
@@ -318,7 +338,7 @@ export default function EstudanteDetalhePage() {
           />
         )}
 
-        {abaAtiva === 'auditoria' && (
+        {abaAtiva === 'auditoria' && isAdmin && (
           <AuditoriaProntuarioTab
             matricula={estudante.matricula}
             nomeEstudante={estudante.nome}
