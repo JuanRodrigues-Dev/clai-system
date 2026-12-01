@@ -47,6 +47,7 @@ public class PeiController {
     }
 
     @GetMapping("/aluno/{matricula}")
+    @PreAuthorize("hasAnyRole('CLAI', 'ADMIN', 'PEDAGOGICO', 'PROFESSOR', 'COORDENADOR', 'ASSISTENTE', 'DDE')")
     public ResponseEntity<PeiResponse> buscarPorMatriculaAluno(@PathVariable String matricula) {
         PeiResponse response = peiService.buscarPorMatriculaAluno(matricula);
         return ResponseEntity.ok(response);
@@ -73,6 +74,7 @@ public class PeiController {
     }
 
     @GetMapping("/{id}/peas")
+    @PreAuthorize("hasAnyRole('CLAI', 'ADMIN', 'PEDAGOGICO', 'PROFESSOR', 'COORDENADOR', 'ASSISTENTE', 'DDE')")
     public ResponseEntity<List<PeaResponse>> listarPeas(@PathVariable Long id) {
         return ResponseEntity.ok(peaDisciplinaService.listarPorPei(id));
     }

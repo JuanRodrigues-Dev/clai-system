@@ -40,6 +40,7 @@ public class PlanoAcaoController {
     }
 
     @GetMapping("/aluno/{matricula}")
+    @PreAuthorize("hasAnyRole('CLAI', 'ADMIN', 'PEDAGOGICO', 'PROFESSOR', 'COORDENADOR', 'ASSISTENTE', 'DDE')")
     public ResponseEntity<PlanoAcaoResponse> buscarPorMatriculaAluno(
             @PathVariable String matricula) {
         return ResponseEntity.ok(planoAcaoService.buscarPorMatriculaAluno(matricula));
