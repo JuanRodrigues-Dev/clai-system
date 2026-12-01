@@ -9,6 +9,7 @@ import {
   Hash,
   LoaderCircle,
   Pencil,
+  ShieldCheck,
   User,
 } from 'lucide-react'
 import type { Estudante } from '../../types/estudante'
@@ -16,11 +17,12 @@ import { buscarEstudantePorMatricula } from './estudanteService'
 import { EstudoCasoTab } from '../estudo-caso/EstudoCasoTab'
 import { AcompanhamentoAtendimentosTab } from '../acompanhamento/AcompanhamentoAtendimentosTab'
 import { DocumentosPedagogicosTab } from '../documentos/DocumentosPedagogicosTab'
+import { AuditoriaProntuarioTab } from '../auditoria/AuditoriaProntuarioTab'
 
-type AbaProntuario = 'estudo-caso' | 'acompanhamento' | 'documentos'
+type AbaProntuario = 'estudo-caso' | 'acompanhamento' | 'documentos' | 'auditoria'
 
 function normalizarAba(valor: string | null): AbaProntuario {
-  if (valor === 'acompanhamento' || valor === 'documentos') {
+  if (valor === 'acompanhamento' || valor === 'documentos' || valor === 'auditoria') {
     return valor
   }
   return 'estudo-caso'
@@ -224,6 +226,21 @@ export default function EstudanteDetalhePage() {
             <FileText className="size-4" aria-hidden="true" />
             Documentos Pedagógicos
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={abaAtiva === 'auditoria'}
+            onClick={() => selecionarAba('auditoria')}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition focus:outline-none ${
+              abaAtiva === 'auditoria'
+                ? 'border-blue-600 text-blue-600'
+                : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900'
+            }`}
+          >
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            Auditoria
+          </button>
         </nav>
       </div>
 
@@ -249,6 +266,13 @@ export default function EstudanteDetalhePage() {
             matricula={estudante.matricula}
             nomeEstudante={estudante.nome}
             cursoEstudante={estudante.curso}
+          />
+        )}
+
+        {abaAtiva === 'auditoria' && (
+          <AuditoriaProntuarioTab
+            matricula={estudante.matricula}
+            nomeEstudante={estudante.nome}
           />
         )}
       </div>
