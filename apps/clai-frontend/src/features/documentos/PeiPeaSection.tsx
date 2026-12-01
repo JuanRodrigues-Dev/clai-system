@@ -32,6 +32,7 @@ interface PeiPeaSectionProps {
   cursoEstudante?: string;
   acompanhamento: AcompanhamentoResponse | null;
   necessitaAdaptacaoCurricular?: boolean;
+  somenteLeitura?: boolean;
 }
 
 const STATUS_PEI_LABELS: Record<
@@ -72,6 +73,7 @@ export function PeiPeaSection({
   cursoEstudante,
   acompanhamento,
   necessitaAdaptacaoCurricular,
+  somenteLeitura = false,
 }: PeiPeaSectionProps) {
   const [pei, setPei] = useState<PeiResponse | null>(null);
   const [peas, setPeas] = useState<PeaResponse[]>([]);
@@ -393,7 +395,7 @@ export function PeiPeaSection({
           </div>
         </div>
 
-        {!loading && !exibirFormPei && (
+        {!loading && !exibirFormPei && !somenteLeitura && (
           <div>
             {pei ? (
               <button
@@ -602,31 +604,33 @@ export function PeiPeaSection({
               ) : null}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-xs font-semibold text-slate-500">
-                Alterar status:
-              </span>
-              {(
-                ['EM_ELABORACAO', 'AGUARDANDO_ASSINATURAS', 'HOMOLOGADO'] as StatusPei[]
-              ).map((st) => {
-                const ativo = pei.status === st;
-                return (
-                  <button
-                    key={st}
-                    type="button"
-                    disabled={ativo || atualizandoStatus}
-                    onClick={() => void handleAlterarStatusRapido(st)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                      ativo
-                        ? 'bg-indigo-600 text-white shadow-2xs'
-                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50'
-                    }`}
-                  >
-                    {STATUS_PEI_LABELS[st].label}
-                  </button>
-                );
-              })}
-            </div>
+            {!somenteLeitura && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-1 text-xs font-semibold text-slate-500">
+                  Alterar status:
+                </span>
+                {(
+                  ['EM_ELABORACAO', 'AGUARDANDO_ASSINATURAS', 'HOMOLOGADO'] as StatusPei[]
+                ).map((st) => {
+                  const ativo = pei.status === st;
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      disabled={ativo || atualizandoStatus}
+                      onClick={() => void handleAlterarStatusRapido(st)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                        ativo
+                          ? 'bg-indigo-600 text-white shadow-2xs'
+                          : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-50'
+                      }`}
+                    >
+                      {STATUS_PEI_LABELS[st].label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Cards de Diagnóstico e Tecnologia Assistiva */}
@@ -667,7 +671,7 @@ export function PeiPeaSection({
                 </p>
               </div>
 
-              {!exibirFormPea && (
+              {!exibirFormPea && !somenteLeitura && (
                 <button
                   type="button"
                   onClick={abrirNovoPea}
@@ -896,14 +900,16 @@ export function PeiPeaSection({
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => abrirEdicaoPea(item)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-                      >
-                        <Pencil className="size-3.5" aria-hidden="true" />
-                        Editar PEA
-                      </button>
+                      {!somenteLeitura && (
+                        <button
+                          type="button"
+                          onClick={() => abrirEdicaoPea(item)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                          Editar PEA
+                        </button>
+                      )}
                     </div>
 
                     <div className="mt-3.5 grid gap-4 md:grid-cols-2">
@@ -940,6 +946,7 @@ export function PeiPeaSection({
                       peaId={item.id}
                       nomeDisciplina={obterNomeDisciplina(item)}
                       nomeProfessor={item.nomeProfessor}
+                      somenteLeitura={somenteLeitura}
                     />
                   </article>
                 ))}
@@ -974,14 +981,16 @@ export function PeiPeaSection({
             Elabore o PEI quando o estudante necessitar de adaptações curriculares, metodológicas ou
             avaliativas em uma ou mais disciplinas do curso.
           </p>
-          <button
-            type="button"
-            onClick={abrirCriacaoPei}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 focus:outline-none"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            Elaborar PEI e Vincular Disciplinas
-          </button>
+          {!somenteLeitura && (
+            <button
+              type="button"
+              onClick={abrirCriacaoPei}
+              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700 focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2 focus:outline-none"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              Elaborar PEI e Vincular Disciplinas
+            </button>
+          )}
         </div>
       )}
     </section>

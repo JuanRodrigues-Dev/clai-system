@@ -20,6 +20,7 @@ interface RaiDisciplinaPanelProps {
   peaId: number;
   nomeDisciplina: string;
   nomeProfessor: string;
+  somenteLeitura?: boolean;
 }
 
 const OPCOES_FREQUENCIA = [
@@ -46,6 +47,7 @@ export function RaiDisciplinaPanel({
   peaId,
   nomeDisciplina,
   nomeProfessor,
+  somenteLeitura = false,
 }: RaiDisciplinaPanelProps) {
   const [expandido, setExpandido] = useState(false);
   const [rais, setRais] = useState<RaiResponse[]>([]);
@@ -211,14 +213,16 @@ export function RaiDisciplinaPanel({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={abrirNovoRai}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 focus:ring-2 focus:ring-indigo-600 focus:outline-none"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            Registrar Parecer RAI
-          </button>
+          {!somenteLeitura && (
+            <button
+              type="button"
+              onClick={abrirNovoRai}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 focus:ring-2 focus:ring-indigo-600 focus:outline-none"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              Registrar Parecer RAI
+            </button>
+          )}
         </div>
       </div>
 
@@ -445,14 +449,16 @@ export function RaiDisciplinaPanel({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => abrirEdicaoRai(rai)}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
-                    >
-                      <Pencil className="size-3" aria-hidden="true" />
-                      Editar Parecer
-                    </button>
+                    {!somenteLeitura && (
+                      <button
+                        type="button"
+                        onClick={() => abrirEdicaoRai(rai)}
+                        className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50"
+                      >
+                        <Pencil className="size-3" aria-hidden="true" />
+                        Editar Parecer
+                      </button>
+                    )}
                   </div>
 
                   <div className="mt-2.5 grid gap-3 md:grid-cols-2">
