@@ -1,9 +1,10 @@
 import { createContext } from 'react'
+import type { AuthTokens } from '../../types/auth'
 
 export interface AuthContextValue {
   token: string | null
   isAuthenticated: boolean
-  signIn: (tokens: { token: string; refreshToken: string }) => void
+  signIn: (tokens: AuthTokens) => void
   signOut: () => Promise<void>
 }
 

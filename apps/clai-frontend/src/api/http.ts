@@ -1,13 +1,9 @@
 import axios from 'axios'
 import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
+import type { AuthTokens } from '../types/auth'
 
 interface ConfigComRetry extends InternalAxiosRequestConfig {
   _retry?: boolean
-}
-
-interface RespostaTokens {
-  token: string
-  refreshToken: string
 }
 
 export interface ProblemDetail {
@@ -41,11 +37,13 @@ http.interceptors.request.use((config) => {
   const token = localStorage.getItem('token')
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
+  } else {
+    config.headers.delete('Authorization')
   }
   return config
 })
 
-let renovacaoEmAndamento: Promise<RespostaTokens> | null = null
+let renovacaoEmAndamento: Promise<AuthTokens> | null = null
 
 function limparSessaoLocal() {
   localStorage.removeItem('token')
@@ -72,9 +70,15 @@ http.interceptors.response.use(
 
     const tokenAtual = localStorage.getItem('token')
     const autorizacaoUsada = config.headers.get('Authorization')
-    if (tokenAtual && autorizacaoUsada !== `Bearer ${tokenAtual}`) {
+    if (tokenAtual && autorizacaoUsada && autorizacaoUsada !== `Bearer ${tokenAtual}`) {
       config._retry = true
       return http(config)
+    }
+
+    if (!tokenAtual || !autorizacaoUsada) {
+      limparSessaoLocal()
+      window.location.assign('/login')
+      return Promise.reject(error)
     }
 
     const refreshToken = localStorage.getItem('refreshToken')
@@ -86,11 +90,20 @@ http.interceptors.response.use(
 
     config._retry = true
     if (!renovacaoEmAndamento) {
+      const tokenOriginal = tokenAtual
       renovacaoEmAndamento = http
-        .post<RespostaTokens>('/auth/refresh', { refreshToken })
+        .post<AuthTokens>('/auth/refresh', { refreshToken })
         .then(({ data }) => {
-          localStorage.setItem('token', data.token)
-          localStorage.setItem('refreshToken', data.refreshToken)
+          if (!data.token || !data.refreshToken) {
+            throw new Error('Resposta inválida ao renovar a sessão.')
+          }
+          if (
+            localStorage.getItem('token') === tokenOriginal &&
+            localStorage.getItem('refreshToken') === refreshToken
+          ) {
+            localStorage.setItem('token', data.token)
+            localStorage.setItem('refreshToken', data.refreshToken)
+          }
           return data
         })
         .catch((erroRenovacao: AxiosError) => {
@@ -106,7 +119,13 @@ http.interceptors.response.use(
     }
 
     try {
-      await renovacaoEmAndamento
+      const tokens = await renovacaoEmAndamento
+      if (
+        localStorage.getItem('token') !== tokens.token ||
+        localStorage.getItem('refreshToken') !== tokens.refreshToken
+      ) {
+        return Promise.reject(error)
+      }
       return http(config)
     } catch (erroRenovacao) {
       return Promise.reject(erroRenovacao)

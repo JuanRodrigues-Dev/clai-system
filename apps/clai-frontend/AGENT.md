@@ -99,8 +99,8 @@ Novas funcionalidades (estudo de caso, atendimento etc.) ganham a sua pasta em
   ocultação de um botão como controle de acesso.
 ## 7. Contrato da API (integrado com o backend)
  
-- `POST /api/auth/login` com `{ username, password }` (`username` recebe o e-mail e é aceito via `@JsonAlias` no backend), retorna `200 { token }` ou `401` (sem revelar se o usuário existe).
-- A issue #196 requer `POST /auth/refresh` e `POST /auth/logout`. O backend neste checkout ainda não implementa esses endpoints nem emite refresh token no login; confirmar DTOs e respostas ao integrar.
+- `POST /api/auth/login` com `{ username, password }` (`username` recebe o e-mail e é aceito via `@JsonAlias` no backend), retorna `200 { token, refreshToken }` ou `401` (sem revelar se o usuário existe).
+- Issue #195: `POST /api/auth/refresh` recebe `{ refreshToken }` e retorna `200 { token, refreshToken }` com refresh rotacionado; token inválido, expirado ou revogado retorna `401`, corpo inválido retorna `400`. `POST /api/auth/logout` recebe `{ refreshToken }` e retorna `204`; token desconhecido retorna `401`. Ambos usam versão 1 por `X-API-Version`, e o backend assume versão 1 se o header não vier.
 - `GET /api/v1/aluno?page={p}&size={s}` retorna página do Spring (`content`, metadados em `page` ou na raiz), ordenada por `nome` e contendo apenas estudantes com `ativo = true`. A tela usa página iniciando em `1` e converte para `0-based` na chamada.
 - `POST /api/v1/aluno` com `{ matricula, nome, curso, origemIdentificacao }` retorna `201` com o estudante criado, `400` para dados inválidos ou `409` em duplicidade de matrícula (lança `EstudanteDuplicadoError`).
 - `InicioPage` consulta `listarEstudantes(1, 1)` para exibir o total real (`totalElements`) retornado pelo backend.
@@ -206,4 +206,4 @@ Próximos passos:
 Em aberto:
  
 - Fonte única do app (Inter ou Plus Jakarta Sans)
-- Testes automatizados do front (ainda não há)
+- Cobertura automatizada do front ainda é parcial; Vitest foi configurado na issue #196 para testes focados de autenticação (`npm test`).

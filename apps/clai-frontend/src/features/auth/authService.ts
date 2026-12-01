@@ -15,6 +15,11 @@ export async function login(data: LoginRequest): Promise<AuthTokens> {
   return response.data
 }
 
+export function salvarTokens(tokens: AuthTokens): void {
+  localStorage.setItem('token', tokens.token)
+  localStorage.setItem('refreshToken', tokens.refreshToken)
+}
+
 export async function renovarSessao(refreshToken: string): Promise<AuthTokens> {
   const response = await http.post<LoginResponse>('/auth/refresh', { refreshToken })
   return response.data
@@ -22,6 +27,19 @@ export async function renovarSessao(refreshToken: string): Promise<AuthTokens> {
 
 export async function encerrarSessaoServidor(refreshToken: string): Promise<void> {
   await http.post('/auth/logout', { refreshToken })
+}
+
+export async function finalizarSessao(refreshToken: string | null): Promise<void> {
+  localStorage.removeItem('token')
+  localStorage.removeItem('refreshToken')
+
+  if (!refreshToken || import.meta.env.VITE_USE_MOCK === 'true') return
+
+  try {
+    await encerrarSessaoServidor(refreshToken)
+  } catch {
+    // O encerramento local permanece imediato mesmo se o servidor falhar.
+  }
 }
 
 function extrairPerfilDoToken(token: string): PerfilUsuario {
