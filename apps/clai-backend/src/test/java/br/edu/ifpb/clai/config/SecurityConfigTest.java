@@ -29,7 +29,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
-@WebMvcTest(controllers = SecurityConfigTest.TestEndpointsController.class)
+@WebMvcTest(
+        controllers = SecurityConfigTest.TestEndpointsController.class,
+        properties = "clai.cors.allowed-origins=http://localhost:5173,https://clai-system.vercel.app"
+)
 @Import({SecurityConfig.class, SecurityConfigTest.TestEndpointsController.class})
 class SecurityConfigTest {
 
@@ -228,6 +231,13 @@ class SecurityConfigTest {
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
+
+        mockMvc.perform(options("/v1/auth")
+                        .header("Origin", "https://clai-system.vercel.app")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://clai-system.vercel.app"))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Credentials"));
 
         mockMvc.perform(options("/v1/auth")

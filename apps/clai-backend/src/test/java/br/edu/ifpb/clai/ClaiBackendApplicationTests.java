@@ -1,4 +1,4 @@
-﻿package br.edu.ifpb.clai;
+package br.edu.ifpb.clai;
 
 import br.edu.ifpb.clai.repository.AcompanhamentoRepository;
 import br.edu.ifpb.clai.repository.AlunoRepository;
