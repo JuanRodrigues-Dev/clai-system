@@ -1,5 +1,6 @@
 package br.edu.ifpb.clai.service;
 
+import br.edu.ifpb.clai.config.Auditar;
 import br.edu.ifpb.clai.model.Curso;
 import br.edu.ifpb.clai.model.Disciplina;
 import br.edu.ifpb.clai.model.dto.DisciplinaRequest;
@@ -26,6 +27,7 @@ public class DisciplinaService {
         this.cursoRepository = cursoRepository;
     }
 
+    @Auditar(recurso = "DISCIPLINA", acao = "CRIACAO")
     @Transactional
     public DisciplinaResponse criar(DisciplinaRequest request) {
         Curso curso = buscarCursoAtivo(request.cursoId());
@@ -76,6 +78,7 @@ public class DisciplinaService {
         return DisciplinaResponse.fromEntity(disciplina);
     }
 
+    @Auditar(recurso = "DISCIPLINA", acao = "ATUALIZACAO")
     @Transactional
     public DisciplinaResponse atualizar(Long id, DisciplinaRequest request) {
         Disciplina disciplina = disciplinaRepository.findByIdAndAtivoTrue(id)
@@ -102,6 +105,7 @@ public class DisciplinaService {
         return DisciplinaResponse.fromEntity(atualizada);
     }
 
+    @Auditar(recurso = "DISCIPLINA", acao = "ATUALIZACAO")
     @Transactional
     public void atualizarStatus(
             Long id,

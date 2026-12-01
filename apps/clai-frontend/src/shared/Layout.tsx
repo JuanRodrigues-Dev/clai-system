@@ -7,6 +7,7 @@ import {
   LogOut,
   ShieldCheck,
   User,
+  UserCog,
   Users,
 } from 'lucide-react'
 import { useAuth } from '../features/auth/useAuth'
@@ -20,6 +21,7 @@ const linksBase = [
   { to: '/estudantes', label: 'Estudantes', icon: Users, apenasAdmin: false },
   { to: '/prontuarios', label: 'Prontuários', icon: ClipboardList, apenasAdmin: false },
   { to: '/informacoes-academicas', label: 'Informações Acadêmicas', icon: BookOpen, apenasAdmin: false },
+  { to: '/usuarios', label: 'Usuários e Perfis', icon: UserCog, apenasAdmin: true },
   { to: '/auditoria', label: 'Auditoria', icon: ShieldCheck, apenasAdmin: true },
 ]
 const titulos: Record<string, string> = {
@@ -28,6 +30,7 @@ const titulos: Record<string, string> = {
   '/estudantes/novo': 'Cadastrar estudante',
   '/prontuarios': 'Central de Prontuários',
   '/informacoes-academicas': 'Informações Acadêmicas',
+  '/usuarios': 'Usuários e Perfis',
   '/auditoria': 'Histórico de Auditoria',
   '/perfil': 'Meu perfil e permissões',
 }
