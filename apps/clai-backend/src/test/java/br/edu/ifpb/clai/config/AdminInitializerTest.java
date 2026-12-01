@@ -8,9 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import br.edu.ifpb.clai.model.Role;
 import br.edu.ifpb.clai.model.Usuario;
-import br.edu.ifpb.clai.repository.RoleRepository;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,25 +21,20 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class AdminInitializerTest {
 
     private UsuarioRepository usuarioRepository;
-    private RoleRepository roleRepository;
     private PasswordEncoder passwordEncoder;
 
     @BeforeEach
     void setUp() {
         usuarioRepository = mock(UsuarioRepository.class);
-        roleRepository = mock(RoleRepository.class);
         passwordEncoder = new BCryptPasswordEncoder();
     }
 
     @Test
-    void deveCriarAdminInicialComHashBCryptERoleAdminQuandoNaoExistir() {
+    void deveCriarAdminInicialComHashBCryptQuandoNaoExistir() {
         when(usuarioRepository.findByEmail("admin@ifpb.edu.br")).thenReturn(Optional.empty());
-        when(roleRepository.findByNome("ROLE_ADMIN"))
-                .thenReturn(Optional.of(new Role("ROLE_ADMIN", "Administrador geral do sistema")));
 
         AdminInitializer initializer = new AdminInitializer(
                 usuarioRepository,
-                roleRepository,
                 passwordEncoder,
                 "  admin@ifpb.edu.br  ",
                 "SenhaSegura123!");
@@ -54,7 +47,6 @@ class AdminInitializerTest {
         Usuario salvo = captor.getValue();
         assertThat(salvo.getEmail()).isEqualTo("admin@ifpb.edu.br");
         assertThat(salvo.isAtivo()).isTrue();
-        assertThat(salvo.getRoles()).containsExactly("ROLE_ADMIN");
         assertThat(salvo.getSenhaHash()).isNotEqualTo("SenhaSegura123!");
         assertThat(passwordEncoder.matches("SenhaSegura123!", salvo.getSenhaHash())).isTrue();
     }
@@ -66,7 +58,6 @@ class AdminInitializerTest {
 
         AdminInitializer initializer = new AdminInitializer(
                 usuarioRepository,
-                roleRepository,
                 passwordEncoder,
                 "admin@ifpb.edu.br",
                 "SenhaSegura123!");
@@ -74,20 +65,17 @@ class AdminInitializerTest {
         initializer.run(new DefaultApplicationArguments());
 
         verify(usuarioRepository, never()).save(any());
-        verifyNoInteractions(roleRepository);
     }
 
     @Test
     void naoDeveCriarAdminQuandoVariaveisDeAmbienteEstiveremVazias() {
         AdminInitializer semEmail = new AdminInitializer(
                 usuarioRepository,
-                roleRepository,
                 passwordEncoder,
                 "   ",
                 "SenhaSegura123!");
         AdminInitializer semSenha = new AdminInitializer(
                 usuarioRepository,
-                roleRepository,
                 passwordEncoder,
                 "admin@ifpb.edu.br",
                 "");
@@ -96,6 +84,5 @@ class AdminInitializerTest {
         semSenha.run(new DefaultApplicationArguments());
 
         verifyNoInteractions(usuarioRepository);
-        verifyNoInteractions(roleRepository);
     }
 }

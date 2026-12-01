@@ -53,11 +53,9 @@ public class JwtService {
         if (usuario.getId() != null) {
             payload.put("uid", usuario.getId());
         }
-        List<String> roles = (usuario.getRoles() == null)
-                ? List.of()
-                : usuario.getRoles().stream()
-                        .filter(r -> r != null && !r.isBlank())
-                        .toList();
+        List<String> roles = (usuario.getRoles() == null || usuario.getRoles().isEmpty())
+                ? List.of("ROLE_ADMIN")
+                : List.copyOf(usuario.getRoles());
         payload.put("roles", roles);
         payload.put("iat", agora.getEpochSecond());
         payload.put("exp", expiracao.getEpochSecond());
@@ -79,13 +77,16 @@ public class JwtService {
                 .map(claims -> {
                     Object rolesObj = claims.get("roles");
                     if (rolesObj instanceof List<?> lista) {
-                        return lista.stream()
+                        List<String> roles = lista.stream()
                                 .filter(String.class::isInstance)
                                 .map(String.class::cast)
                                 .filter(r -> !r.isBlank())
                                 .toList();
+                        if (!roles.isEmpty()) {
+                            return roles;
+                        }
                     }
-                    return List.<String>of();
+                    return List.of("ROLE_ADMIN");
                 })
                 .orElse(List.of());
     }

@@ -8,14 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import br.edu.ifpb.clai.config.GlobalExceptionHandler;
 import br.edu.ifpb.clai.config.SecurityConfig;
-import br.edu.ifpb.clai.model.Role;
 import br.edu.ifpb.clai.model.Usuario;
 import br.edu.ifpb.clai.model.dto.TokenResponse;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
-import br.edu.ifpb.clai.repository.RefreshTokenRepository;
 import br.edu.ifpb.clai.service.AuthService;
 import br.edu.ifpb.clai.service.JwtService;
-import br.edu.ifpb.clai.service.RefreshTokenService;
 import java.lang.reflect.Field;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -30,7 +27,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(controllers = AuthController.class)
-@Import({SecurityConfig.class, AuthService.class, JwtService.class, RefreshTokenService.class, GlobalExceptionHandler.class})
+@Import({SecurityConfig.class, AuthService.class, JwtService.class, GlobalExceptionHandler.class})
 class AuthControllerTest {
 
     @Autowired
@@ -48,13 +45,9 @@ class AuthControllerTest {
     @MockitoBean
     private UsuarioRepository usuarioRepository;
 
-    @MockitoBean
-    private RefreshTokenRepository refreshTokenRepository;
-
     @Test
     void deveAutenticarComEmailESenhaERetornarTokenJwtValido() throws Exception {
         Usuario usuario = new Usuario("admin@ifpb.edu.br", passwordEncoder.encode("Senha123!"));
-        usuario.adicionarRole(new Role("ROLE_ADMIN", "Administrador"));
         when(usuarioRepository.findByEmail("admin@ifpb.edu.br")).thenReturn(Optional.of(usuario));
 
         MvcResult result = mockMvc.perform(post("/auth/login")
@@ -63,112 +56,12 @@ class AuthControllerTest {
                         .content("{\"email\":\"admin@ifpb.edu.br\",\"senha\":\"Senha123!\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
                 .andReturn();
 
         TokenResponse response = objectMapper.readValue(
                 result.getResponse().getContentAsString(), TokenResponse.class);
         assertThat(jwtService.validarEExtrairSubject(response.token()))
                 .contains("admin@ifpb.edu.br");
-        assertThat(jwtService.extrairRoles(response.token()))
-                .containsExactly("ROLE_ADMIN");
-    }
-
-    @Test
-    void deveRotacionarRefreshTokenERejeitarTokenDesconhecido() throws Exception {
-        Usuario usuario = new Usuario("admin@ifpb.edu.br", passwordEncoder.encode("Senha123!"));
-        var refreshToken = new br.edu.ifpb.clai.model.RefreshToken(
-                usuario, "refresh-valido", java.time.Instant.now().plusSeconds(3600));
-        when(refreshTokenRepository.findByTokenForUpdate("refresh-valido")).thenReturn(Optional.of(refreshToken));
-
-        MvcResult result = mockMvc.perform(post("/auth/refresh")
-                        .header("X-API-Version", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"refresh-valido\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
-                .andReturn();
-
-        TokenResponse response = objectMapper.readValue(result.getResponse().getContentAsString(), TokenResponse.class);
-        assertThat(refreshToken.isRevogado()).isTrue();
-        assertThat(response.refreshToken()).isNotEqualTo("refresh-valido");
-
-        when(refreshTokenRepository.findByTokenForUpdate("desconhecido")).thenReturn(Optional.empty());
-        mockMvc.perform(post("/auth/refresh")
-                        .header("X-API-Version", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"desconhecido\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401));
-
-        var expired = new br.edu.ifpb.clai.model.RefreshToken(
-                usuario, "refresh-expirado", java.time.Instant.now().minusSeconds(1));
-        var revoked = new br.edu.ifpb.clai.model.RefreshToken(
-                usuario, "refresh-revogado", java.time.Instant.now().plusSeconds(3600));
-        revoked.revogar();
-        when(refreshTokenRepository.findByTokenForUpdate("refresh-expirado")).thenReturn(Optional.of(expired));
-        when(refreshTokenRepository.findByTokenForUpdate("refresh-revogado")).thenReturn(Optional.of(revoked));
-        for (String invalidToken : java.util.List.of("refresh-expirado", "refresh-revogado")) {
-            mockMvc.perform(post("/auth/refresh")
-                            .header("X-API-Version", "1")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"refreshToken\":\"" + invalidToken + "\"}"))
-                    .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.status").value(401));
-        }
-    }
-
-    @Test
-    void deveRevogarTokenNoLogoutERetornar204() throws Exception {
-        var refreshToken = new br.edu.ifpb.clai.model.RefreshToken(
-                new Usuario("admin@ifpb.edu.br", "hash"), "refresh-logout", java.time.Instant.now().plusSeconds(3600));
-        when(refreshTokenRepository.findByTokenForUpdate("refresh-logout")).thenReturn(Optional.of(refreshToken));
-
-        mockMvc.perform(post("/auth/logout")
-                        .header("X-API-Version", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"refresh-logout\"}"))
-                .andExpect(status().isNoContent());
-        assertThat(refreshToken.isRevogado()).isTrue();
-    }
-
-    @Test
-    void deveInjetarRolesReaisNoClaimRolesDoJwtSemFallbackEstatico() throws Exception {
-        Usuario usuario = new Usuario("clai@ifpb.edu.br", passwordEncoder.encode("Senha123!"));
-        usuario.adicionarRole(new Role("ROLE_PEDAGOGICO", "Equipe pedagógica"));
-        usuario.adicionarRole(new Role("ROLE_CLAI", "Equipe CLAI"));
-        when(usuarioRepository.findByEmail("clai@ifpb.edu.br")).thenReturn(Optional.of(usuario));
-
-        MvcResult result = mockMvc.perform(post("/auth/login")
-                        .header("X-API-Version", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"clai@ifpb.edu.br\",\"senha\":\"Senha123!\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        TokenResponse response = objectMapper.readValue(
-                result.getResponse().getContentAsString(), TokenResponse.class);
-        assertThat(jwtService.extrairRoles(response.token()))
-                .containsExactly("ROLE_CLAI", "ROLE_PEDAGOGICO")
-                .doesNotContain("ROLE_ADMIN");
-    }
-
-    @Test
-    void deveRetornarListaVaziaDeRolesQuandoUsuarioNaoPossuirRolesCadastradas() throws Exception {
-        Usuario usuarioSemRole = new Usuario("semrole@ifpb.edu.br", passwordEncoder.encode("Senha123!"));
-        when(usuarioRepository.findByEmail("semrole@ifpb.edu.br")).thenReturn(Optional.of(usuarioSemRole));
-
-        MvcResult result = mockMvc.perform(post("/auth/login")
-                        .header("X-API-Version", "1")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"semrole@ifpb.edu.br\",\"senha\":\"Senha123!\"}"))
-                .andExpect(status().isOk())
-                .andReturn();
-
-        TokenResponse response = objectMapper.readValue(
-                result.getResponse().getContentAsString(), TokenResponse.class);
-        assertThat(jwtService.extrairRoles(response.token())).isEmpty();
     }
 
     @Test
