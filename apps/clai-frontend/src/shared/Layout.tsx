@@ -1,6 +1,14 @@
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { BookOpen, ClipboardList, Home, LogOut, User, Users } from 'lucide-react'
+import {
+  BookOpen,
+  ClipboardList,
+  Home,
+  LogOut,
+  ShieldCheck,
+  User,
+  Users,
+} from 'lucide-react'
 import { useAuth } from '../features/auth/useAuth'
 import claiLogo from '../assets/clai-logo.svg'
 
@@ -9,6 +17,7 @@ const links = [
   { to: '/estudantes', label: 'Estudantes', icon: Users },
   { to: '/prontuarios', label: 'Prontuários', icon: ClipboardList },
   { to: '/informacoes-academicas', label: 'Informações Acadêmicas', icon: BookOpen },
+  { to: '/auditoria', label: 'Auditoria (LGPD)', icon: ShieldCheck },
 ]
 const titulos: Record<string, string> = {
   '/inicio': 'Início',
@@ -16,6 +25,7 @@ const titulos: Record<string, string> = {
   '/estudantes/novo': 'Cadastrar estudante',
   '/prontuarios': 'Central de Prontuários',
   '/informacoes-academicas': 'Informações Acadêmicas',
+  '/auditoria': 'Trilha de Auditoria (LGPD)',
   '/perfil': 'Meu perfil e permissões',
 }
 
@@ -104,7 +114,7 @@ export default function Layout() {
       <div className="flex min-w-0 flex-col">
         {/* Barra superior (telas pequenas): navegação + sair */}
         <div className="flex items-center justify-between bg-clai-950 px-4 py-3 text-white lg:hidden">
-          <nav aria-label="Principal" className="flex gap-1">
+          <nav aria-label="Principal" className="flex flex-wrap gap-1">
             {links.map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} className={linkClass}>
                 <Icon className="size-5" aria-hidden="true" />
