@@ -7,7 +7,6 @@ import br.edu.ifpb.clai.service.AcompanhamentoService;
 import jakarta.validation.Valid;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,7 +18,6 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 @RestController
 @RequestMapping(value = "/acompanhamentos", version = "1")
-@PreAuthorize("hasAnyRole('CLAI', 'ADMIN', 'PEDAGOGICO')")
 public class AcompanhamentoController {
 
     private final AcompanhamentoService acompanhamentoService;
