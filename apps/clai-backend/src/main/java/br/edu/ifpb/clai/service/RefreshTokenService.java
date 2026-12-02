@@ -52,4 +52,11 @@ public class RefreshTokenService {
         refreshToken.revogar();
         refreshTokenRepository.save(refreshToken);
     }
+
+    @Transactional
+    public void revogarTodosDoUsuario(Long usuarioId) {
+        if (usuarioId != null) {
+            refreshTokenRepository.revogarTodosPorUsuarioId(usuarioId);
+        }
+    }
 }

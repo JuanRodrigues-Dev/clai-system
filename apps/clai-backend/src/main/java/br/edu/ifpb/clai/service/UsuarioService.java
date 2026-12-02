@@ -23,14 +23,17 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             RoleRepository roleRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            RefreshTokenService refreshTokenService) {
         this.usuarioRepository = usuarioRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
+        this.refreshTokenService = refreshTokenService;
     }
 
     @Auditar(recurso = "USUARIO", acao = "LEITURA")
@@ -69,6 +72,9 @@ public class UsuarioService {
 
         usuario.setAtivo(ativo);
         Usuario salvo = usuarioRepository.save(usuario);
+        if (!ativo) {
+            refreshTokenService.revogarTodosDoUsuario(salvo.getId() != null ? salvo.getId() : id);
+        }
         return UsuarioGestaoResponse.fromEntity(salvo);
     }
 

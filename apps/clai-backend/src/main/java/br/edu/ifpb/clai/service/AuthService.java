@@ -81,9 +81,17 @@ public class AuthService {
             throw new CredenciaisInvalidasException();
         }
         var refreshToken = refreshTokenService.obterValidoParaRotacao(request.refreshToken());
+        Usuario usuario = refreshToken.getUsuario();
+        if (usuario == null || !usuario.isAtivo()) {
+            refreshToken.revogar();
+            if (usuario != null && usuario.getId() != null) {
+                refreshTokenService.revogarTodosDoUsuario(usuario.getId());
+            }
+            throw new CredenciaisInvalidasException();
+        }
         refreshToken.revogar();
-        String token = jwtService.gerarToken(refreshToken.getUsuario());
-        return new TokenResponse(token, refreshTokenService.emitir(refreshToken.getUsuario()));
+        String token = jwtService.gerarToken(usuario);
+        return new TokenResponse(token, refreshTokenService.emitir(usuario));
     }
 
     @Transactional

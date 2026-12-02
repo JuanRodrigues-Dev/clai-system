@@ -152,6 +152,20 @@ class AuthServiceTest {
     }
 
     @Test
+    void deveBloquearRenovacaoQuandoUsuarioEstiverInativo() {
+        Usuario usuarioInativo = new Usuario("inativo@ifpb.edu.br", "hash");
+        usuarioInativo.setAtivo(false);
+        RefreshToken refreshToken = new RefreshToken(
+                usuarioInativo, "refresh-inativo", java.time.Instant.now().plusSeconds(3600));
+        when(refreshTokenRepository.findByTokenForUpdate("refresh-inativo")).thenReturn(Optional.of(refreshToken));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> authService.renovar(new RefreshTokenRequest("refresh-inativo")))
+                .isInstanceOf(CredenciaisInvalidasException.class);
+        assertThat(refreshToken.isRevogado()).isTrue();
+    }
+
+    @Test
     void deveRetornarRolesDoUsuarioSemFallbackEstaticoEmObterUsuarioLogado() {
         Usuario pedagogo = new Usuario("pedagogico@ifpb.edu.br", "hash");
         pedagogo.adicionarRole(new Role("ROLE_PEDAGOGICO", "Setor Pedagógico"));
