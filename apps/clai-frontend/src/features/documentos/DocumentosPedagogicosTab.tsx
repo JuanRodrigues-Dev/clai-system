@@ -38,6 +38,10 @@ export function DocumentosPedagogicosTab({
   const [exibirDeclaracaoRecusa, setExibirDeclaracaoRecusa] = useState(false);
 
   const carregarContexto = useCallback(async () => {
+    if (!podeEditarDocumentos) {
+      setCarregandoContexto(false);
+      return;
+    }
     setCarregandoContexto(true);
     try {
       const [acomp, estudo] = await Promise.all([
@@ -49,7 +53,7 @@ export function DocumentosPedagogicosTab({
     } finally {
       setCarregandoContexto(false);
     }
-  }, [matricula]);
+  }, [matricula, podeEditarDocumentos]);
 
   useEffect(() => {
     void carregarContexto();
@@ -89,39 +93,40 @@ export function DocumentosPedagogicosTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {estudoCaso ? (
-              <>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                    estudoCaso.necessitaAcompanhamentoContinuo
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-slate-200 bg-white text-slate-600'
-                  }`}
-                >
-                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                  {estudoCaso.necessitaAcompanhamentoContinuo
-                    ? 'Acompanhamento Indicado'
-                    : 'Sem Acompanhamento Contínuo'}
-                </span>
+            {podeEditarDocumentos &&
+              (estudoCaso ? (
+                <>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                      estudoCaso.necessitaAcompanhamentoContinuo
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                    {estudoCaso.necessitaAcompanhamentoContinuo
+                      ? 'Acompanhamento Indicado'
+                      : 'Sem Acompanhamento Contínuo'}
+                  </span>
 
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                    estudoCaso.necessitaAdaptacaoCurricular
-                      ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                      : 'border-slate-200 bg-white text-slate-600'
-                  }`}
-                >
-                  <Info className="size-3.5" aria-hidden="true" />
-                  {estudoCaso.necessitaAdaptacaoCurricular
-                    ? 'Adaptação Curricular (PEI) Indicada'
-                    : 'PEI Não Necessário'}
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                      estudoCaso.necessitaAdaptacaoCurricular
+                        ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                        : 'border-slate-200 bg-white text-slate-600'
+                    }`}
+                  >
+                    <Info className="size-3.5" aria-hidden="true" />
+                    {estudoCaso.necessitaAdaptacaoCurricular
+                      ? 'Adaptação Curricular (PEI) Indicada'
+                      : 'PEI Não Necessário'}
+                  </span>
+                </>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
+                  Estudo de Caso pendente na Aba 1
                 </span>
-              </>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
-                Estudo de Caso pendente na Aba 1
-              </span>
-            )}
+              ))}
 
             <button
               type="button"

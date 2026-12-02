@@ -285,7 +285,7 @@ export function PeiPeaSection({
     setSucessoPea(null);
 
     if (!formPea.disciplinaId || Number(formPea.disciplinaId) <= 0) {
-      setErroPea('Selecione uma disciplina válida no combobox.');
+      setErroPea('Selecione uma disciplina válida da lista.');
       return;
     }
 
@@ -728,7 +728,7 @@ export function PeiPeaSection({
                       htmlFor="pea-disciplina-select"
                       className="block text-sm font-semibold text-slate-700"
                     >
-                      Disciplina (Combobox Acadêmico) <span className="text-red-600">*</span>
+                      Disciplina <span className="text-red-600">*</span>
                     </label>
                     <select
                       id="pea-disciplina-select"
@@ -961,7 +961,7 @@ export function PeiPeaSection({
                   </p>
                   <p className="mt-1 text-xs text-slate-600">
                     Clique em &ldquo;Adicionar Disciplina Adaptada (PEA)&rdquo; para selecionar uma
-                    matéria do combobox e registrar as adaptações junto ao professor.
+                    disciplina da lista e registrar as adaptações junto ao docente.
                   </p>
                 </div>
               )

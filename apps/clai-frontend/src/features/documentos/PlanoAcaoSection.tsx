@@ -247,7 +247,7 @@ export function PlanoAcaoSection({
       </div>
 
       {/* Aviso caso não haja acompanhamento aberto */}
-      {!acompanhamento && (
+      {!somenteLeitura && !acompanhamento && !plano && (
         <div
           role="note"
           className="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-800"
@@ -256,10 +256,10 @@ export function PlanoAcaoSection({
           <div>
             <p className="font-semibold">Acompanhamento contínuo ainda não iniciado</p>
             <p className="mt-0.5 text-xs text-amber-700">
-              O Plano de Ação Institucional é vinculado ao ciclo de Acompanhamento (US 10).
-              Certifique-se de abrir o Acompanhamento na aba{' '}
+              O Plano de Ação Institucional é vinculado ao ciclo de acompanhamento do estudante.
+              Inicie o acompanhamento na aba{' '}
               <span className="font-semibold">&ldquo;Acompanhamento e Atendimentos&rdquo;</span>{' '}
-              para garantir o vínculo no servidor.
+              antes de emitir o documento.
             </p>
           </div>
         </div>
