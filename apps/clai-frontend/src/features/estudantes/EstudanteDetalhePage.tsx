@@ -19,7 +19,7 @@ import type { PerfilUsuario } from '../../types/auth'
 import { buscarEstudantePorMatricula } from './estudanteService'
 import { acompanhamentoService } from '../acompanhamento/acompanhamentoService'
 import { obterPerfilLogado } from '../auth/authService'
-import { possuiRoleAdmin } from '../../shared/roleLabels'
+import { possuiAlgumaRole, possuiRoleAdmin } from '../../shared/roleLabels'
 import { EstudoCasoTab } from '../estudo-caso/EstudoCasoTab'
 import { AcompanhamentoAtendimentosTab } from '../acompanhamento/AcompanhamentoAtendimentosTab'
 import { DocumentosPedagogicosTab } from '../documentos/DocumentosPedagogicosTab'
@@ -56,7 +56,19 @@ export default function EstudanteDetalhePage() {
   }, [])
 
   const isAdmin = perfil ? possuiRoleAdmin(perfil.roles) : false
-  const abaBruta = normalizarAba(searchParams.get('aba'))
+  const podeGerirProntuario = perfil
+    ? possuiAlgumaRole(perfil.roles, ['ROLE_ADMIN', 'ROLE_CLAI', 'ROLE_PEDAGOGICO'])
+    : true
+  const podeRegistrarRai = perfil
+    ? possuiAlgumaRole(perfil.roles, ['ROLE_ADMIN', 'ROLE_CLAI', 'ROLE_PROFESSOR'])
+    : true
+
+  const abaParam = searchParams.get('aba')
+  const abaBruta = abaParam
+    ? normalizarAba(abaParam)
+    : podeGerirProntuario
+      ? 'estudo-caso'
+      : 'documentos'
   const abaAtiva: AbaProntuario = abaBruta === 'auditoria' && !isAdmin ? 'estudo-caso' : abaBruta
 
   function selecionarAba(novaAba: AbaProntuario) {
@@ -317,7 +329,8 @@ export default function EstudanteDetalhePage() {
             matricula={estudante.matricula}
             nomeEstudante={estudante.nome}
             cursoEstudante={estudante.curso}
-            somenteLeitura={somenteLeitura}
+            somenteLeitura={somenteLeitura || !podeGerirProntuario}
+            onIrParaDocumentos={() => selecionarAba('documentos')}
           />
         )}
 
@@ -326,6 +339,7 @@ export default function EstudanteDetalhePage() {
             matricula={estudante.matricula}
             nomeEstudante={estudante.nome}
             onStatusAlterado={() => void carregarAcompanhamento()}
+            onIrParaDocumentos={() => selecionarAba('documentos')}
           />
         )}
 
@@ -335,6 +349,8 @@ export default function EstudanteDetalhePage() {
             nomeEstudante={estudante.nome}
             cursoEstudante={estudante.curso}
             somenteLeitura={somenteLeitura}
+            podeEditarDocumentos={podeGerirProntuario}
+            podeRegistrarRai={podeRegistrarRai}
           />
         )}
 

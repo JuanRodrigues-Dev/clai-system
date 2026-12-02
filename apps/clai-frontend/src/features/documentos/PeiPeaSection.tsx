@@ -33,6 +33,7 @@ interface PeiPeaSectionProps {
   acompanhamento: AcompanhamentoResponse | null;
   necessitaAdaptacaoCurricular?: boolean;
   somenteLeitura?: boolean;
+  somenteLeituraRai?: boolean;
 }
 
 const STATUS_PEI_LABELS: Record<
@@ -74,6 +75,7 @@ export function PeiPeaSection({
   acompanhamento,
   necessitaAdaptacaoCurricular,
   somenteLeitura = false,
+  somenteLeituraRai,
 }: PeiPeaSectionProps) {
   const [pei, setPei] = useState<PeiResponse | null>(null);
   const [peas, setPeas] = useState<PeaResponse[]>([]);
@@ -946,7 +948,7 @@ export function PeiPeaSection({
                       peaId={item.id}
                       nomeDisciplina={obterNomeDisciplina(item)}
                       nomeProfessor={item.nomeProfessor}
-                      somenteLeitura={somenteLeitura}
+                      somenteLeitura={somenteLeituraRai ?? somenteLeitura}
                     />
                   </article>
                 ))}

@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { estudoCasoService } from './estudoCasoService';
 import type { EstudoDeCasoRequest, EstudoDeCasoResponse } from '../../types/estudoCaso';
-import { extractErrorMessage } from '../../shared/errorHelper';
+import { extractErrorMessage, isForbiddenError } from '../../shared/errorHelper';
+import { AcessoRestritoCard } from '../../shared/AcessoRestritoCard';
 
 interface EstudoCasoTabProps {
   matricula: string;
   nomeEstudante: string;
   cursoEstudante: string;
   somenteLeitura?: boolean;
+  onIrParaDocumentos?: () => void;
 }
 
 export function EstudoCasoTab({
@@ -15,10 +17,12 @@ export function EstudoCasoTab({
   nomeEstudante,
   cursoEstudante,
   somenteLeitura = false,
+  onIrParaDocumentos,
 }: EstudoCasoTabProps) {
   const [estudo, setEstudo] = useState<EstudoDeCasoResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [acessoNegado, setAcessoNegado] = useState(false);
   const [modoFormulario, setModoFormulario] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
@@ -54,11 +58,16 @@ export function EstudoCasoTab({
   const carregarEstudo = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setAcessoNegado(false);
     try {
       const dados = await estudoCasoService.buscarPorMatricula(matricula);
       setEstudo(dados);
     } catch (err) {
-      setError(extractErrorMessage(err, 'Erro ao carregar o Estudo de Caso deste estudante.'));
+      if (isForbiddenError(err)) {
+        setAcessoNegado(true);
+      } else {
+        setError(extractErrorMessage(err, 'Erro ao carregar o Estudo de Caso deste estudante.'));
+      }
     } finally {
       setLoading(false);
     }
@@ -180,6 +189,18 @@ export function EstudoCasoTab({
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (acessoNegado) {
+    return (
+      <AcessoRestritoCard
+        titulo="Estudo de Caso protegido por sigilo"
+        descricao="O Estudo de Caso contém informações pessoais e multiprofissionais sensíveis (LGPD). O seu perfil atual não possui permissão para visualizar ou editar esta aba. Para consultar o PEI, as adaptações por disciplina (PEA) e registrar o RAI, utilize a aba Documentos Pedagógicos."
+        perfisAutorizados="Equipe CLAI, Equipe Pedagógica e Administradores"
+        textoBotaoAcao={onIrParaDocumentos ? 'Ir para Documentos Pedagógicos' : undefined}
+        onAcao={onIrParaDocumentos}
+      />
     );
   }
 

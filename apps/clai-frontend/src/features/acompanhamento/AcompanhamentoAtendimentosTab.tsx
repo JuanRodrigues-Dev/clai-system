@@ -8,12 +8,14 @@ import type {
   AtendimentoResponse,
   StatusAcompanhamento,
 } from '../../types/acompanhamento';
-import { extractErrorMessage } from '../../shared/errorHelper';
+import { extractErrorMessage, isForbiddenError } from '../../shared/errorHelper';
+import { AcessoRestritoCard } from '../../shared/AcessoRestritoCard';
 
 interface AcompanhamentoAtendimentosTabProps {
   matricula: string;
   nomeEstudante: string;
   onStatusAlterado?: () => void;
+  onIrParaDocumentos?: () => void;
 }
 
 const STATUS_LABELS: Record<string, { label: string; badgeClass: string }> = {
@@ -43,6 +45,7 @@ export function AcompanhamentoAtendimentosTab({
   matricula,
   nomeEstudante,
   onStatusAlterado,
+  onIrParaDocumentos,
 }: AcompanhamentoAtendimentosTabProps) {
   const hojeIso = new Date().toISOString().slice(0, 10);
 
@@ -50,6 +53,7 @@ export function AcompanhamentoAtendimentosTab({
   const [atendimentos, setAtendimentos] = useState<AtendimentoResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
+  const [acessoNegado, setAcessoNegado] = useState(false);
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
 
   // Estado do formulário de Acompanhamento (macro)
@@ -92,6 +96,7 @@ export function AcompanhamentoAtendimentosTab({
   const carregarDados = useCallback(async () => {
     setLoading(true);
     setErroGeral(null);
+    setAcessoNegado(false);
     try {
       const [acomp, listaAtend] = await Promise.all([
         acompanhamentoService.buscarPorMatricula(matricula),
@@ -100,12 +105,16 @@ export function AcompanhamentoAtendimentosTab({
       setAcompanhamento(acomp);
       setAtendimentos(listaAtend);
     } catch (err) {
-      setErroGeral(
-        extractErrorMessage(
-          err,
-          'Não foi possível carregar o acompanhamento e histórico de atendimentos.',
-        ),
-      );
+      if (isForbiddenError(err)) {
+        setAcessoNegado(true);
+      } else {
+        setErroGeral(
+          extractErrorMessage(
+            err,
+            'Não foi possível carregar o acompanhamento e histórico de atendimentos.',
+          ),
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -324,6 +333,18 @@ export function AcompanhamentoAtendimentosTab({
           <div className="h-36 bg-gray-100 rounded-xl" />
         </div>
       </div>
+    );
+  }
+
+  if (acessoNegado) {
+    return (
+      <AcessoRestritoCard
+        titulo="Acompanhamento e Atendimentos restritos"
+        descricao="O histórico de sessões de atendimento e a gestão do ciclo contínuo são restritos à equipe técnica da CLAI. Para acompanhar o Plano de Ação, o PEI/PEA das disciplinas ou emitir o Relatório RAI, acesse a aba Documentos Pedagógicos."
+        perfisAutorizados="Equipe CLAI, Equipe Pedagógica e Administradores"
+        textoBotaoAcao={onIrParaDocumentos ? 'Ir para Documentos Pedagógicos' : undefined}
+        onAcao={onIrParaDocumentos}
+      />
     );
   }
 

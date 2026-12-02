@@ -20,6 +20,8 @@ interface DocumentosPedagogicosTabProps {
   nomeEstudante: string;
   cursoEstudante?: string;
   somenteLeitura?: boolean;
+  podeEditarDocumentos?: boolean;
+  podeRegistrarRai?: boolean;
 }
 
 export function DocumentosPedagogicosTab({
@@ -27,6 +29,8 @@ export function DocumentosPedagogicosTab({
   nomeEstudante,
   cursoEstudante,
   somenteLeitura = false,
+  podeEditarDocumentos = true,
+  podeRegistrarRai = true,
 }: DocumentosPedagogicosTabProps) {
   const [acompanhamento, setAcompanhamento] = useState<AcompanhamentoResponse | null>(null);
   const [estudoCaso, setEstudoCaso] = useState<EstudoDeCasoResponse | null>(null);
@@ -145,7 +149,7 @@ export function DocumentosPedagogicosTab({
         matricula={matricula}
         nomeEstudante={nomeEstudante}
         acompanhamento={acompanhamento}
-        somenteLeitura={somenteLeitura}
+        somenteLeitura={somenteLeitura || !podeEditarDocumentos}
       />
 
       {/* US 13 — PEI e PEAs por Disciplina (Fase 03) */}
@@ -155,7 +159,8 @@ export function DocumentosPedagogicosTab({
         cursoEstudante={cursoEstudante}
         acompanhamento={acompanhamento}
         necessitaAdaptacaoCurricular={estudoCaso?.necessitaAdaptacaoCurricular}
-        somenteLeitura={somenteLeitura}
+        somenteLeitura={somenteLeitura || !podeEditarDocumentos}
+        somenteLeituraRai={somenteLeitura || !podeRegistrarRai}
       />
 
       <DeclaracaoRecusaModal

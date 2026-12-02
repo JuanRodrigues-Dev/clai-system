@@ -109,3 +109,12 @@ export function possuiRoleAdmin(roles?: string[] | null): boolean {
   if (!Array.isArray(roles)) return false;
   return roles.some((r) => normalizarCodigoRole(r) === 'ROLE_ADMIN');
 }
+
+export function possuiAlgumaRole(
+  roles: string[] | null | undefined,
+  permitidas: string[],
+): boolean {
+  if (!Array.isArray(roles)) return false;
+  const setPermitidas = new Set(permitidas.map(normalizarCodigoRole));
+  return roles.some((r) => setPermitidas.has(normalizarCodigoRole(r)));
+}
