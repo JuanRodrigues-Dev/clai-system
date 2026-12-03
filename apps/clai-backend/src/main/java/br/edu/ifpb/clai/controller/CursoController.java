@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,6 +31,7 @@ public class CursoController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI')")
     public ResponseEntity<CursoResponse> criar(
             @RequestBody @Valid CursoRequest request,
             UriComponentsBuilder uriBuilder) {
@@ -56,6 +58,7 @@ public class CursoController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI')")
     public ResponseEntity<CursoResponse> atualizar(
             @PathVariable Long id,
             @RequestBody @Valid CursoRequest request) {
@@ -64,6 +67,7 @@ public class CursoController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI')")
     public ResponseEntity<Void> atualizarStatus(
             @PathVariable Long id,
             @RequestBody @Valid CursoUpdateStatusRequest request) {
