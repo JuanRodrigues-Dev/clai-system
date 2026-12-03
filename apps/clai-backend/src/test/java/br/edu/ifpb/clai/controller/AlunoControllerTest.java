@@ -78,7 +78,7 @@ class AlunoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveCadastrarAlunoComSucessoERetornarLocationNoPlural() throws Exception {
         AlunoRequest request = new AlunoRequest("2024003", "Carlos Lima", "Edificações", "Professor");
         AlunoResponse response = new AlunoResponse(UUID.randomUUID(), "2024003", "Carlos Lima", "Edificações", "Professor", java.time.Instant.now(), true);
@@ -95,7 +95,7 @@ class AlunoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar400ProblemDetailQuandoPayloadForInvalido() throws Exception {
         AlunoRequest requestInvalido = new AlunoRequest("", "", "", "");
 
@@ -109,7 +109,7 @@ class AlunoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar409ProblemDetailQuandoMatriculaJaExistir() throws Exception {
         AlunoRequest request = new AlunoRequest("2024001", "João Repetido", "TSI", "Demanda espontânea");
         when(alunoService.criar(any(AlunoRequest.class)))
@@ -152,7 +152,7 @@ class AlunoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveAtualizarAlunoComSucesso() throws Exception {
         AlunoUpdateRequest updateRequest = new AlunoUpdateRequest("João Silva Atualizado", "TSI Atualizado", "Coordenação");
         AlunoResponse response = new AlunoResponse(UUID.randomUUID(), "2024001", "João Silva Atualizado", "TSI Atualizado", "Coordenação", java.time.Instant.now(), true);
@@ -167,7 +167,7 @@ class AlunoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveAtualizarStatusComSucessoRetornando204NoContent() throws Exception {
         AlunoUpdateStatusRequest statusRequest = new AlunoUpdateStatusRequest(false);
         doNothing().when(alunoService).atualizarStatus(eq("2024001"), any(AlunoUpdateStatusRequest.class));
@@ -180,7 +180,7 @@ class AlunoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar404ProblemDetailAoAtualizarStatusDeAlunoInexistente() throws Exception {
         AlunoUpdateStatusRequest statusRequest = new AlunoUpdateStatusRequest(false);
         doThrow(new RecursoNaoEncontradoException("Aluno não encontrado."))
@@ -194,5 +194,17 @@ class AlunoControllerTest {
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.title").value("Recurso não encontrado"))
                 .andExpect(jsonPath("$.detail").value("Aluno não encontrado."));
+    }
+
+    @Test
+    @WithMockUser(roles = "PROFESSOR")
+    void deveNegarEscritaEmAlunosParaProfessor() throws Exception {
+        AlunoRequest request = new AlunoRequest("2024003", "Carlos Lima", "Edificações", "Professor");
+
+        mockMvc.perform(post("/alunos")
+                        .header("X-API-Version", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isForbidden());
     }
 }

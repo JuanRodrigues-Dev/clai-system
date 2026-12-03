@@ -68,7 +68,7 @@ class DisciplinaControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveCadastrarDisciplinaComSucessoERetornarLocation() throws Exception {
         when(disciplinaService.criar(any(DisciplinaRequest.class)))
                 .thenReturn(disciplinaResponse());
@@ -86,7 +86,7 @@ class DisciplinaControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar400QuandoPayloadForInvalido() throws Exception {
         DisciplinaRequest request = new DisciplinaRequest(
             "", null, 0, 0, null
@@ -101,7 +101,7 @@ class DisciplinaControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar409QuandoDisciplinaJaExistirNoCurso() throws Exception {
         when(disciplinaService.criar(any(DisciplinaRequest.class)))
                 .thenThrow(new ConflitoDeDadosException(
@@ -156,7 +156,7 @@ class DisciplinaControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveAtualizarDisciplinaComSucesso() throws Exception {
         DisciplinaResponse atualizada = new DisciplinaResponse(
             1L, "Banco de Dados", "BD01", 2, 60,
@@ -175,7 +175,7 @@ class DisciplinaControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveAtualizarStatusDaDisciplinaComSucesso() throws Exception {
         DisciplinaUpdateStatusRequest request =
                 new DisciplinaUpdateStatusRequest(false);
@@ -191,7 +191,7 @@ class DisciplinaControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar404AoAtualizarStatusDeDisciplinaInexistente() throws Exception {
         DisciplinaUpdateStatusRequest request =
                 new DisciplinaUpdateStatusRequest(false);
@@ -206,6 +206,16 @@ class DisciplinaControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    @WithMockUser(roles = "PROFESSOR")
+    void deveNegarEscritaEmDisciplinasParaProfessor() throws Exception {
+        mockMvc.perform(post("/disciplinas")
+                        .header("X-API-Version", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request())))
+                .andExpect(status().isForbidden());
     }
 
     private static DisciplinaRequest request() {
