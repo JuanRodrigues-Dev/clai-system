@@ -37,8 +37,10 @@ public class AlunoController {
 
     @GetMapping
     public ResponseEntity<Page<AlunoResponse>> listar(
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) String curso,
             @PageableDefault(size = 10, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
-        Page<AlunoResponse> alunos = alunoService.listarAtivos(pageable);
+        Page<AlunoResponse> alunos = alunoService.listarAtivos(busca, curso, pageable);
         return ResponseEntity.ok(alunos);
     }
 

@@ -9,8 +9,13 @@ import br.edu.ifpb.clai.model.dto.AlunoUpdateStatusRequest;
 import br.edu.ifpb.clai.repository.AlunoRepository;
 import br.edu.ifpb.clai.service.exception.ConflitoDeDadosException;
 import br.edu.ifpb.clai.service.exception.RecursoNaoEncontradoException;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,7 +47,32 @@ public class AlunoService {
 
     @Transactional(readOnly = true)
     public Page<AlunoResponse> listarAtivos(Pageable pageable) {
-        return alunoRepository.findByAtivoTrue(pageable).map(AlunoResponse::fromEntity);
+        return listarAtivos(null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AlunoResponse> listarAtivos(String busca, String curso, Pageable pageable) {
+        Specification<Aluno> specification = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            predicates.add(criteriaBuilder.isTrue(root.get("ativo")));
+
+            if (busca != null && !busca.isBlank()) {
+                String termo = busca.trim().toLowerCase(Locale.ROOT);
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("nome")), "%" + termo + "%"),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("matricula")), "%" + termo + "%")));
+            }
+
+            if (curso != null && !curso.isBlank()) {
+                predicates.add(criteriaBuilder.equal(
+                        criteriaBuilder.lower(root.get("curso")),
+                        curso.trim().toLowerCase(Locale.ROOT)));
+            }
+
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+
+        return alunoRepository.findAll(specification, pageable).map(AlunoResponse::fromEntity);
     }
 
     @Auditar(recurso = "ESTUDANTE", acao = "LEITURA")
