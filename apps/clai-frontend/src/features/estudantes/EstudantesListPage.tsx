@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, LoaderCircle, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -45,7 +45,7 @@ export default function EstudantesListPage() {
   const [totalPaginas, setTotalPaginas] = useState(1)
   const [status, setStatus] = useState<Status>('carregando')
   const [paginaAtual, setPagina] = useState(1)
-  const [tamanhoPagina, setTamanhoPagina] = useState(5)
+  const [tamanhoPagina, setTamanhoPagina] = useState(20)
 
   useEffect(() => {
     listarCursosAtivos().then(setCursos).catch(() => setCursos([]))
@@ -71,17 +71,7 @@ export default function EstudantesListPage() {
     carregar()
   }, [carregar])
 
-  const estudantesFiltrados = useMemo(() => {
-    const termo = busca.trim().toLowerCase()
-    return estudantes.filter((e) => {
-      const correspondeBusca =
-        !termo ||
-        e.nome.toLowerCase().includes(termo) ||
-        e.matricula.toLowerCase().includes(termo)
-      const correspondeCurso = !cursoFiltro || e.curso === cursoFiltro
-      return correspondeBusca && correspondeCurso
-    })
-  }, [estudantes, busca, cursoFiltro])
+  const possuiFiltroAtivo = Boolean(busca.trim() || cursoFiltro)
 
   async function handleInativar(estudante: Estudante) {
     if (!window.confirm(`Deseja realmente inativar o estudante ${estudante.nome}?`)) return
@@ -156,18 +146,24 @@ export default function EstudantesListPage() {
           </div>
         )}
  
-        {status === 'ok' && estudantesFiltrados.length === 0 && (
+        {status === 'ok' && estudantes.length === 0 && (
           <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-            <p className="font-semibold text-slate-800">Nenhum estudante cadastrado ainda.</p>
-            <Link to="/estudantes/novo" className="text-sm font-semibold text-blue-600 hover:underline">
-              Cadastrar o primeiro estudante
-            </Link>
+            <p className="font-semibold text-slate-800">
+              {possuiFiltroAtivo
+                ? 'Nenhum estudante encontrado com os filtros informados.'
+                : 'Nenhum estudante cadastrado ainda.'}
+            </p>
+            {!possuiFiltroAtivo && (
+              <Link to="/estudantes/novo" className="text-sm font-semibold text-blue-600 hover:underline">
+                Cadastrar o primeiro estudante
+              </Link>
+            )}
           </div>
         )}
  
         {status === 'ok' && (
           <>
-            {estudantesFiltrados.length > 0 && (
+            {estudantes.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[40rem] text-left text-sm">
                 <caption className="sr-only">Lista de estudantes</caption>
@@ -184,7 +180,7 @@ export default function EstudantesListPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {estudantesFiltrados.map((estudante) => (
+                  {estudantes.map((estudante) => (
                     <tr key={estudante.id}>
                       {colunas.map((coluna) => (
                         <td
@@ -227,7 +223,7 @@ export default function EstudantesListPage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-5 py-4">
               <div className="flex flex-wrap items-center gap-4">
                 <p className="text-sm text-slate-600">
-                  Mostrando {estudantesFiltrados.length} de {total}{' '}
+                  Mostrando {estudantes.length} de {total}{' '}
                   {total === 1 ? 'estudante' : 'estudantes'}
                 </p>
                 <label className="flex items-center gap-2 text-sm text-slate-600">
