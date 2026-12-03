@@ -12,9 +12,11 @@ import br.edu.ifpb.clai.service.JwtService;
 import br.edu.ifpb.clai.service.exception.ConflitoDeDadosException;
 import br.edu.ifpb.clai.service.exception.RecursoNaoEncontradoException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -26,10 +28,12 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -56,7 +60,8 @@ class AlunoControllerTest {
     @WithMockUser
     void deveListarAlunosComSucessoSemHeaderDeVersaoUsandoDefault() throws Exception {
         AlunoResponse aluno = new AlunoResponse(UUID.randomUUID(), "2024001", "João Silva", "TSI", "Demanda espontânea", java.time.Instant.now(), true);
-        when(alunoService.listarAtivos(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(aluno)));
+        when(alunoService.listarAtivos(eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(aluno)));
 
         mockMvc.perform(get("/alunos"))
                 .andExpect(status().isOk())
@@ -68,13 +73,74 @@ class AlunoControllerTest {
     @WithMockUser
     void deveListarAlunosComHeaderXApiVersionExplicitandoVersao1() throws Exception {
         AlunoResponse aluno = new AlunoResponse(UUID.randomUUID(), "2024002", "Maria Santos", "Engenharia", "Coordenação", java.time.Instant.now(), true);
-        when(alunoService.listarAtivos(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(aluno)));
+        when(alunoService.listarAtivos(eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(aluno)));
 
         mockMvc.perform(get("/alunos")
                         .header("X-API-Version", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].matricula").value("2024002"))
                 .andExpect(jsonPath("$.content[0].nome").value("Maria Santos"));
+    }
+
+    @Test
+    @WithMockUser
+    void deveEncaminharParametroBuscaAoServico() throws Exception {
+        when(alunoService.listarAtivos(eq("Maria"), eq(null), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/alunos").param("busca", "Maria"))
+                .andExpect(status().isOk());
+
+        verify(alunoService).listarAtivos(eq("Maria"), eq(null), any(Pageable.class));
+    }
+
+    @Test
+    @WithMockUser
+    void deveEncaminharParametroCursoAoServico() throws Exception {
+        when(alunoService.listarAtivos(eq(null), eq("TSI"), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/alunos").param("curso", "TSI"))
+                .andExpect(status().isOk());
+
+        verify(alunoService).listarAtivos(eq(null), eq("TSI"), any(Pageable.class));
+    }
+
+    @Test
+    @WithMockUser
+    void deveEncaminharBuscaECursoAoServico() throws Exception {
+        when(alunoService.listarAtivos(eq("Maria"), eq("TSI"), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/alunos")
+                        .param("busca", "Maria")
+                        .param("curso", "TSI"))
+                .andExpect(status().isOk());
+
+        verify(alunoService).listarAtivos(eq("Maria"), eq("TSI"), any(Pageable.class));
+    }
+
+    @Test
+    @WithMockUser
+    void devePreservarPaginacaoRecebidaNaListagem() throws Exception {
+        when(alunoService.listarAtivos(eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(Page.empty());
+
+        mockMvc.perform(get("/alunos")
+                        .param("page", "2")
+                        .param("size", "5")
+                        .param("sort", "matricula,desc"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+        verify(alunoService).listarAtivos(eq(null), eq(null), pageableCaptor.capture());
+        Pageable pageable = pageableCaptor.getValue();
+        assertEquals(2, pageable.getPageNumber());
+        assertEquals(5, pageable.getPageSize());
+        assertEquals("matricula", pageable.getSort().iterator().next().getProperty());
+        assertEquals(org.springframework.data.domain.Sort.Direction.DESC,
+                pageable.getSort().iterator().next().getDirection());
     }
 
     @Test
