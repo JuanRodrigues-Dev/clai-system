@@ -23,10 +23,10 @@ O sistema centraliza e informatiza o processo de acompanhamento dos estudantes c
 
 As roles abaixo são semeadas no banco via Flyway (`V2`) e validadas no backend com Spring Security (`@EnableMethodSecurity` / `@PreAuthorize`):
 
-- **`ROLE_ADMIN`:** Administração global e consulta à Trilha de Auditoria LGPD (`/auditoria`).
-- **`ROLE_CLAI`:** Equipe CLAI / Multiprofissional com acesso ao fluxo completo (Estudantes, Estudo de Caso, Acompanhamento, Atendimentos, Plano de Ação, PEI/PEA e RAI).
-- **`ROLE_PEDAGOGICO`:** Equipe Pedagógica atuando em Estudo de Caso, Acompanhamento, Atendimentos, Planos de Ação e PEI/PEA.
-- **`ROLE_PROFESSOR`:** Docentes responsáveis pela elaboração e atualização do Relatório de Acompanhamento Individualizado (RAI) por disciplina adaptada.
+- **`ROLE_ADMIN`:** Administração global, Gestão de Usuários (`/usuarios`) e consulta à Trilha de Auditoria LGPD (`/auditoria`).
+- **`ROLE_CLAI`:** Equipe CLAI / Multiprofissional com acesso ao fluxo completo (Estudantes, Cursos/Disciplinas, Estudo de Caso, Acompanhamento, Atendimentos, Plano de Ação, PEI/PEA, RAI e histórico do prontuário).
+- **`ROLE_PEDAGOGICO`:** Equipe Pedagógica atuando em Estudantes, Estudo de Caso, Acompanhamento, Atendimentos, Planos de Ação e PEI/PEA.
+- **`ROLE_PROFESSOR`:** Docentes com consulta aos Planos de Ação e PEI/PEA e responsabilidade pela elaboração e atualização do Relatório de Acompanhamento Individualizado (RAI) por disciplina adaptada.
 - **`ROLE_COORDENADOR`, `ROLE_ASSISTENTE` e `ROLE_DDE`:** Perfis semeados para leitura gerencial/institucional e evolução das permissões por curso e diretoria.
 
 ### 🔄 Escopo de Atendimento (Fases 01 a 04)
@@ -220,41 +220,54 @@ Todos os endpoints de negócio utilizam versionamento por cabeçalho (`X-API-Ver
 
 | Módulo | Endpoints | Permissões |
 | :--- | :--- | :--- |
-| **Autenticação (RTR)** | `POST /auth/login` (alias `POST /v1/auth`), `POST /auth/refresh`, `POST /auth/logout` | Público |
+| **Autenticação (RTR)** | `POST /auth/login` (alias `POST /v1/auth`), `POST /auth/refresh`, `POST /auth/logout` | Público (renovação bloqueia contas inativas) |
 | **Perfil Logado** | `GET /auth/me` | Autenticado |
-| **Estudantes** | `POST /alunos`, `GET /alunos` (paginado), `GET /alunos/{matricula}`, `PUT /alunos/{matricula}`, `PATCH /alunos/{matricula}` | Autenticado |
-| **Cursos e Disciplinas** | `POST/GET /cursos`, `GET/PUT/PATCH /cursos/{id}`, `POST/GET /disciplinas`, `GET /disciplinas/curso/{cursoId}`, `GET/PUT/PATCH /disciplinas/{id}` | Autenticado |
+| **Gestão de Usuários** | `GET /usuarios`, `POST /usuarios`, `PATCH /usuarios/{id}/status` (revoga refresh tokens ao inativar) | `ADMIN` |
+| **Estudantes** | `GET /alunos` (paginado, filtros `busca` e `curso`), `GET /alunos/{matricula}` / `POST`, `PUT`, `PATCH` | Leitura: Autenticado · Escrita: `ADMIN`, `CLAI`, `PEDAGOGICO` |
+| **Cursos e Disciplinas** | `GET /cursos`, `GET /cursos/{id}`, `GET /disciplinas`, `GET /disciplinas/curso/{cursoId}`, `GET /disciplinas/{id}` / `POST`, `PUT`, `PATCH` | Leitura: Autenticado · Escrita: `ADMIN`, `CLAI` |
 | **Estudo de Caso** | `POST /estudos-caso`, `GET /estudos-caso/aluno/{matricula}`, `PUT /estudos-caso/aluno/{matricula}` | `CLAI`, `ADMIN`, `PEDAGOGICO` |
 | **Acompanhamento** | `POST /acompanhamentos`, `GET /acompanhamentos/aluno/{matricula}`, `PUT /acompanhamentos/{id}` | `CLAI`, `ADMIN`, `PEDAGOGICO` |
 | **Atendimentos** | `POST /atendimentos`, `GET /atendimentos/aluno/{matricula}`, `PUT /atendimentos/{id}` | `CLAI`, `ADMIN`, `PEDAGOGICO` |
-| **Plano de Ação** | `POST /planos-acao`, `GET /planos-acao/aluno/{matricula}`, `PUT /planos-acao/{id}` | `CLAI`, `ADMIN`, `PEDAGOGICO` |
-| **PEI** | `POST /peis`, `GET /peis/aluno/{matricula}`, `PUT /peis/{id}/status` | `CLAI`, `ADMIN`, `PEDAGOGICO` |
-| **PEA por Disciplina** | `POST /peis/{id}/peas`, `GET /peis/{id}/peas`, `PUT /peis/{id}/peas/{peaId}` | `CLAI`, `ADMIN`, `PEDAGOGICO` |
+| **Plano de Ação** | `GET /planos-acao/aluno/{matricula}` / `POST /planos-acao`, `PUT /planos-acao/{id}` | Leitura: `CLAI`, `ADMIN`, `PEDAGOGICO`, `PROFESSOR` · Escrita: `CLAI`, `ADMIN`, `PEDAGOGICO` |
+| **PEI** | `GET /peis/aluno/{matricula}` / `POST /peis`, `PUT /peis/{id}/status` | Leitura: `CLAI`, `ADMIN`, `PEDAGOGICO`, `PROFESSOR` · Escrita: `CLAI`, `ADMIN`, `PEDAGOGICO` |
+| **PEA por Disciplina** | `GET /peis/{id}/peas` / `POST /peis/{id}/peas`, `PUT /peis/{id}/peas/{peaId}` | Leitura: `CLAI`, `ADMIN`, `PEDAGOGICO`, `PROFESSOR` · Escrita: `CLAI`, `ADMIN`, `PEDAGOGICO` |
 | **RAI Docente** | `POST /rais`, `GET /rais/pea/{peaId}`, `PUT /rais/{id}` | `PROFESSOR`, `CLAI`, `ADMIN` |
 | **Dashboard e Alertas** | `GET /dashboard/metricas` | Autenticado |
-| **Auditoria LGPD** | `GET /auditoria` (paginado, filtros por usuário, recurso, ação e período) | `ADMIN` |
+| **Auditoria LGPD** | `GET /auditoria` (paginado, filtros por usuário, recurso, ação, período, `identificadorRecurso` e `somenteAlteracoes`) | `ADMIN` e `CLAI` |
+
+---
+
+## 🌐 Ambiente em Produção (Deploy)
+
+| Serviço | Plataforma | URL |
+| :--- | :--- | :--- |
+| **Frontend SPA** | Vercel | [https://clai-system-clai-frontend.vercel.app](https://clai-system-clai-frontend.vercel.app) |
+| **Backend API + PostgreSQL** | Render | [https://clai-backend-ec17.onrender.com](https://clai-backend-ec17.onrender.com) |
 
 ---
 
 ## 🎤 Roteiro de Apresentação (Demonstração Ponta a Ponta)
 
-Sequência recomendada para demonstrar todo o fluxo regulatório (Fases 01 a 04) + segurança e LGPD:
+Sequência recomendada para demonstrar todo o fluxo regulatório (Fases 01 a 04), acessibilidade, gestão de acesso e conformidade LGPD:
 
-1. **Autenticação segura com JWT + Refresh Token Rotation (RTR):**
-   - Realizar login em `/login` e acessar `/perfil` para visualizar o perfil e roles vindas de `GET /auth/me`.
+1. **Autenticação segura com JWT + Refresh Token Rotation (RTR) e Perfil (`/login` e `/perfil`):**
+   - Realizar login em `/login` e acessar `/perfil` para visualizar perfil/roles vindas de `GET /auth/me` e demonstrar a alternância de **Modo Claro / Modo Escuro** (preservando impressão/PDF em fundo claro) e o widget oficial **VLibras**.
    - Explicar a renovação automática transparente no interceptor 401 e a revogação de sessão em `/auth/logout`.
-2. **Painel Gerencial e Alertas de Evasão (`/inicio`):**
+2. **Gestão de Usuários e RBAC (`/usuarios`):**
+   - Com perfil `ADMIN`, acessar `/usuarios`, criar um novo usuário (ex.: perfil `ROLE_PROFESSOR`) via `POST /usuarios` e demonstrar o controle de permissões reais no backend (restrição de escrita em `/alunos`, `/cursos`, `/disciplinas` e acesso específico para leitura de PEI/PEA e registro de RAI).
+   - Demonstrar a inativação de conta (`PATCH /usuarios/{id}/status`), que revoga imediatamente todos os refresh tokens do usuário e bloqueia renovações futuras.
+3. **Painel Gerencial e Alertas de Evasão (`/inicio`):**
    - Apresentar os 4 cards estatísticos (`GET /dashboard/metricas`) e a tabela de alertas preventivos de risco de evasão (estudantes há 30+ dias sem atendimento ou com acompanhamento pausado).
-3. **Fase 01 — Cadastro e Estudo de Caso (`/estudantes` e `/prontuarios`):**
-   - Cadastrar ou abrir um estudante ativo, revisar cursos/disciplinas em `/informacoes-academicas` e registrar/editar o **Estudo de Caso** (sem armazenar laudos médicos — privacidade LGPD).
-4. **Fase 02 — Acompanhamento, Atendimentos e Plano de Ação:**
-   - Iniciar o **Acompanhamento contínuo**, registrar um **Atendimento pontual** e emitir o **Plano de Ação Institucional** para o semestre vigente.
-5. **Fase 03 — PEI e PEAs por Disciplina:**
+4. **Fase 01 — Cadastro, Filtros Reais e Estudo de Caso (`/estudantes` e `/prontuarios`):**
+   - Filtrar estudantes por nome/matrícula e curso (`GET /alunos?busca=&curso=`, paginação padrão de 20 itens), revisar cursos/disciplinas em `/informacoes-academicas` e abrir o prontuário com o **Stepper das Fases 01–04** para registrar/editar o **Estudo de Caso** (sem armazenar laudos médicos — privacidade LGPD).
+5. **Fase 02 — Acompanhamento, Atendimentos, Recusa e Plano de Ação:**
+   - Iniciar o **Acompanhamento contínuo**, registrar um **Atendimento pontual**, demonstrar o encerramento/reabertura do ciclo (incluindo emissão/impressão da **Declaração de Recusa — Anexo IV**) e emitir o **Plano de Ação Institucional**.
+6. **Fase 03 — PEI e PEAs por Disciplina:**
    - Criar o **PEI**, vincular **PEAs** (adaptações metodológicas e critérios de avaliação) por disciplina e avançar o status do PEI até `HOMOLOGADO`.
-6. **Fase 04 — Relatório RAI Docente:**
+7. **Fase 04 — Relatório RAI Docente:**
    - Expandir uma disciplina adaptada (PEA) e registrar o **Relatório de Acompanhamento Individualizado (RAI)** avaliando a eficácia das adaptações e ajustes recomendados.
-7. **Conformidade LGPD — Trilha de Auditoria (`/auditoria`):**
-   - Acessar o painel administrativo de **Auditoria (LGPD)** e demonstrar o registro imutável (usuário, recurso, ação, identificador, IP e resumo seguro sem exposição de conteúdo clínico) das operações recém-executadas.
+8. **Conformidade LGPD — Trilha de Auditoria (`/auditoria` e aba Histórico do Prontuário):**
+   - Acessar o painel administrativo de **Auditoria (LGPD)** e a aba **Histórico do Prontuário** (com filtro de alterações), demonstrando o registro imutável (usuário, recurso, ação, identificador e resumo seguro sem exposição de conteúdo clínico) das operações recém-executadas.
 
 ---
 
@@ -263,9 +276,9 @@ Sequência recomendada para demonstrar todo o fluxo regulatório (Fases 01 a 04)
 Itens mapeados fora do escopo do MVP das Fases 01 a 04 para próximas iterações:
 
 - Integração com o **SUAP** para importação oficial de turmas, matrículas, notas e frequência (evitando duplicação manual).
-- Normalização de `aluno.curso` como chave estrangeira para `curso` e modelagem de `Turma`/`Unidade`.
-- Tela administrativa de gestão de usuários e atribuição de roles (`ROLE_COORDENADOR`, `ROLE_ASSISTENTE`, `ROLE_DDE`).
-- Banco de indicadores qualitativos reutilizáveis para o RAI e exportação de relatórios institucionais em PDF.
+- Normalização de `aluno.curso` como chave estrangeira para `curso` e modelagem de `Turma`/`Matrícula` (permitindo restringir docentes estritamente às suas turmas).
+- Notificações automatizadas (e-mail/WhatsApp) e alertas de evasão combinando faltas e rendimento acadêmico.
+- Banco de indicadores qualitativos reutilizáveis para o RAI e exportação de relatórios gerenciais consolidados.
 
 ---
 
