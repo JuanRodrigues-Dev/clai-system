@@ -6,12 +6,16 @@ import type {
   AcompanhamentoResponse,
   AtendimentoRequest,
   AtendimentoResponse,
+  StatusAcompanhamento,
 } from '../../types/acompanhamento';
-import { extractErrorMessage } from '../../shared/errorHelper';
+import { extractErrorMessage, isForbiddenError } from '../../shared/errorHelper';
+import { AcessoRestritoCard } from '../../shared/AcessoRestritoCard';
 
 interface AcompanhamentoAtendimentosTabProps {
   matricula: string;
   nomeEstudante: string;
+  onStatusAlterado?: () => void;
+  onIrParaDocumentos?: () => void;
 }
 
 const STATUS_LABELS: Record<string, { label: string; badgeClass: string }> = {
@@ -40,6 +44,8 @@ const STATUS_LABELS: Record<string, { label: string; badgeClass: string }> = {
 export function AcompanhamentoAtendimentosTab({
   matricula,
   nomeEstudante,
+  onStatusAlterado,
+  onIrParaDocumentos,
 }: AcompanhamentoAtendimentosTabProps) {
   const hojeIso = new Date().toISOString().slice(0, 10);
 
@@ -47,11 +53,15 @@ export function AcompanhamentoAtendimentosTab({
   const [atendimentos, setAtendimentos] = useState<AtendimentoResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
+  const [acessoNegado, setAcessoNegado] = useState(false);
   const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
 
   // Estado do formulário de Acompanhamento (macro)
   const [exibirFormAcompanhamento, setExibirFormAcompanhamento] = useState(false);
   const [salvandoAcompanhamento, setSalvandoAcompanhamento] = useState(false);
+  const [exibirEncerramento, setExibirEncerramento] = useState(false);
+  const [statusEncerramento, setStatusEncerramento] = useState<StatusAcompanhamento>('CONCLUIDO');
+  const [observacaoEncerramento, setObservacaoEncerramento] = useState('');
   const [formAcompanhamento, setFormAcompanhamento] = useState<AcompanhamentoRequest>({
     matriculaAluno: matricula,
     dataInicio: hojeIso,
@@ -86,6 +96,7 @@ export function AcompanhamentoAtendimentosTab({
   const carregarDados = useCallback(async () => {
     setLoading(true);
     setErroGeral(null);
+    setAcessoNegado(false);
     try {
       const [acomp, listaAtend] = await Promise.all([
         acompanhamentoService.buscarPorMatricula(matricula),
@@ -94,12 +105,16 @@ export function AcompanhamentoAtendimentosTab({
       setAcompanhamento(acomp);
       setAtendimentos(listaAtend);
     } catch (err) {
-      setErroGeral(
-        extractErrorMessage(
-          err,
-          'Não foi possível carregar o acompanhamento e histórico de atendimentos.',
-        ),
-      );
+      if (isForbiddenError(err)) {
+        setAcessoNegado(true);
+      } else {
+        setErroGeral(
+          extractErrorMessage(
+            err,
+            'Não foi possível carregar o acompanhamento e histórico de atendimentos.',
+          ),
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -162,9 +177,54 @@ export function AcompanhamentoAtendimentosTab({
         setMensagemSucesso('Ciclo de acompanhamento iniciado com sucesso!');
       }
       setExibirFormAcompanhamento(false);
+      onStatusAlterado?.();
     } catch (err) {
       setErroGeral(
         extractErrorMessage(err, 'Não foi possível salvar os dados do acompanhamento.'),
+      );
+    } finally {
+      setSalvandoAcompanhamento(false);
+    }
+  }
+
+  async function handleAlterarStatusCiclo(
+    novoStatus: StatusAcompanhamento,
+    notaAdicional?: string,
+  ) {
+    if (!acompanhamento) return;
+    setSalvandoAcompanhamento(true);
+    setErroGeral(null);
+    setMensagemSucesso(null);
+    try {
+      const obsAtual = acompanhamento.observacoesEvolucao?.trim() ?? '';
+      const nota = notaAdicional?.trim() ?? '';
+      const observacoesAtualizadas = nota
+        ? obsAtual
+          ? `${obsAtual}\n[${formatarData(hojeIso)} — ${STATUS_LABELS[novoStatus]?.label ?? novoStatus}]: ${nota}`
+          : `[${formatarData(hojeIso)} — ${STATUS_LABELS[novoStatus]?.label ?? novoStatus}]: ${nota}`
+        : obsAtual;
+
+      const salvo = await acompanhamentoService.atualizar(acompanhamento.id, {
+        matriculaAluno: matricula,
+        dataInicio: acompanhamento.dataInicio,
+        status: novoStatus,
+        frequenciaMonitoramento: acompanhamento.frequenciaMonitoramento,
+        profissionaisResponsaveis: acompanhamento.profissionaisResponsaveis,
+        objetivosGerais: acompanhamento.objetivosGerais,
+        observacoesEvolucao: observacoesAtualizadas,
+      });
+      setAcompanhamento(salvo);
+      setExibirEncerramento(false);
+      setObservacaoEncerramento('');
+      onStatusAlterado?.();
+      setMensagemSucesso(
+        novoStatus === 'EM_ANDAMENTO'
+          ? 'Ciclo de acompanhamento reaberto com sucesso!'
+          : `Acompanhamento atualizado para "${STATUS_LABELS[novoStatus]?.label ?? novoStatus}".`,
+      );
+    } catch (err) {
+      setErroGeral(
+        extractErrorMessage(err, 'Não foi possível atualizar o status do acompanhamento.'),
       );
     } finally {
       setSalvandoAcompanhamento(false);
@@ -273,6 +333,18 @@ export function AcompanhamentoAtendimentosTab({
           <div className="h-36 bg-gray-100 rounded-xl" />
         </div>
       </div>
+    );
+  }
+
+  if (acessoNegado) {
+    return (
+      <AcessoRestritoCard
+        titulo="Acompanhamento e Atendimentos restritos"
+        descricao="O histórico de sessões de atendimento e a gestão do ciclo contínuo são restritos à equipe técnica da CLAI. Para acompanhar o Plano de Ação, o PEI/PEA das disciplinas ou emitir o Relatório RAI, acesse a aba Documentos Pedagógicos."
+        perfisAutorizados="Equipe CLAI, Equipe Pedagógica e Administradores"
+        textoBotaoAcao={onIrParaDocumentos ? 'Ir para Documentos Pedagógicos' : undefined}
+        onAcao={onIrParaDocumentos}
+      />
     );
   }
 
@@ -524,22 +596,135 @@ export function AcompanhamentoAtendimentosTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => abrirEdicaoAcompanhamento(acompanhamento)}
-                className="px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
-              >
-                Editar Ciclo
-              </button>
-              <button
-                type="button"
-                onClick={abrirNovoAtendimento}
-                className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-sm cursor-pointer"
-              >
-                + Novo Atendimento Pontual
-              </button>
+              {acompanhamento.status === 'EM_ANDAMENTO' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => abrirEdicaoAcompanhamento(acompanhamento)}
+                    className="px-3.5 py-2 rounded-xl border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
+                    Editar Ciclo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusEncerramento('CONCLUIDO');
+                      setObservacaoEncerramento('');
+                      setExibirEncerramento((v) => !v);
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer"
+                  >
+                    Encerrar / Pausar Ciclo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={abrirNovoAtendimento}
+                    className="px-4 py-2 rounded-xl bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 transition-colors shadow-sm cursor-pointer"
+                  >
+                    + Novo Atendimento Pontual
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  disabled={salvandoAcompanhamento}
+                  onClick={() =>
+                    void handleAlterarStatusCiclo(
+                      'EM_ANDAMENTO',
+                      'Ciclo reaberto para retomada do acompanhamento pela CLAI.',
+                    )
+                  }
+                  className="px-3.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  Reabrir Acompanhamento
+                </button>
+              )}
             </div>
           </div>
+
+          {acompanhamento.status !== 'EM_ANDAMENTO' && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Este ciclo de acompanhamento encontra-se em modo somente leitura (
+                <strong className="font-bold">
+                  {STATUS_LABELS[acompanhamento.status]?.label ?? acompanhamento.status}
+                </strong>
+                ). Novos atendimentos e edições ficam bloqueados até que você clique em{' '}
+                <strong>Reabrir Acompanhamento</strong>.
+              </span>
+            </div>
+          )}
+
+          {exibirEncerramento && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-amber-950">
+                  Encerrar ou Pausar Acompanhamento
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setExibirEncerramento(false)}
+                  className="text-xs font-semibold text-amber-800 hover:underline cursor-pointer"
+                >
+                  Cancelar
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label
+                    htmlFor="status-encerramento"
+                    className="block text-xs font-semibold text-amber-950 mb-1"
+                  >
+                    Motivo / Situação Final
+                  </label>
+                  <select
+                    id="status-encerramento"
+                    value={statusEncerramento}
+                    onChange={(e) =>
+                      setStatusEncerramento(e.target.value as StatusAcompanhamento)
+                    }
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  >
+                    <option value="ALTA">Alta Pedagógica / Autonomia</option>
+                    <option value="CONCLUIDO">Concluído (Término do Curso / Semestre)</option>
+                    <option value="PAUSADO">Pausado Temporariamente</option>
+                    <option value="EVASAO">Evasão / Desistência</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="nota-encerramento"
+                    className="block text-xs font-semibold text-amber-950 mb-1"
+                  >
+                    Justificativa / Parecer de Encerramento (Opcional)
+                  </label>
+                  <input
+                    id="nota-encerramento"
+                    type="text"
+                    placeholder="Ex.: Estudante concluiu o curso com êxito..."
+                    value={observacaoEncerramento}
+                    onChange={(e) => setObservacaoEncerramento(e.target.value)}
+                    className="w-full rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={salvandoAcompanhamento}
+                  onClick={() =>
+                    void handleAlterarStatusCiclo(
+                      statusEncerramento,
+                      observacaoEncerramento,
+                    )
+                  }
+                  className="px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {salvandoAcompanhamento ? 'Salvando...' : 'Confirmar Encerramento'}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-100">
@@ -901,16 +1086,20 @@ export function AcompanhamentoAtendimentosTab({
               <p className="text-sm font-medium text-gray-700 mb-1">
                 Nenhum atendimento pontual registrado até o momento.
               </p>
-              <p className="text-xs text-gray-500 mb-4">
-                Clique em "+ Novo Atendimento Pontual" para registrar a primeira sessão deste estudante.
-              </p>
-              <button
-                type="button"
-                onClick={abrirNovoAtendimento}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold hover:bg-blue-100 cursor-pointer"
-              >
-                + Registrar Primeiro Atendimento
-              </button>
+              {acompanhamento.status === 'EM_ANDAMENTO' && (
+                <>
+                  <p className="text-xs text-gray-500 mb-4">
+                    Clique em "+ Novo Atendimento Pontual" para registrar a primeira sessão deste estudante.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={abrirNovoAtendimento}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-50 text-blue-700 text-xs font-semibold hover:bg-blue-100 cursor-pointer"
+                  >
+                    + Registrar Primeiro Atendimento
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -935,13 +1124,15 @@ export function AcompanhamentoAtendimentosTab({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => abrirEdicaoAtendimento(item)}
-                      className="self-start sm:self-auto text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                    >
-                      Editar Registro
-                    </button>
+                    {acompanhamento.status === 'EM_ANDAMENTO' && (
+                      <button
+                        type="button"
+                        onClick={() => abrirEdicaoAtendimento(item)}
+                        className="self-start sm:self-auto text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                      >
+                        Editar Registro
+                      </button>
+                    )}
                   </div>
 
                   <div>

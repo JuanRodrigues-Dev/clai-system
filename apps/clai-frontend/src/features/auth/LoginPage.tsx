@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import axios from 'axios'
 import {
@@ -13,7 +13,7 @@ import {
   User,
   Users,
 } from 'lucide-react'
-import { login } from './authService'
+import { login, preAquecerServidor } from './authService'
 import claiLogo from '../../assets/clai-logo.svg'
 import ilustracao from '../../assets/ilustracao.png'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
@@ -37,6 +37,12 @@ export default function LoginPage() {
   const location = useLocation()
   const destino =(location.state as { from?: { pathname: string } } | null)?.from?.pathname ?? '/inicio'
 
+  useEffect(() => {
+    if (!isAuthenticated) {
+      preAquecerServidor()
+    }
+  }, [isAuthenticated])
+
  
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -49,8 +55,8 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      const token = await login({ username: username.trim(), password })
-      signIn(token)
+      const tokens = await login({ username: username.trim(), password })
+      signIn(tokens)
       navigate(destino, { replace: true })
     } catch (err) {
       if (axios.isAxiosError(err) && !err.response) {
@@ -229,4 +235,3 @@ export default function LoginPage() {
     </main>
   )
 }
- 

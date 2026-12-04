@@ -17,9 +17,8 @@ profissionais autorizados.
 - Monorepo: backend (Spring Boot) e frontend em `apps/`, gateway (Nginx ou
   Traefik) e Docker Compose na raiz.
 - Este arquivo vale para `apps/clai-frontend`, o frontend **desacoplado**
-  (React), que consome a API em `/api` através do gateway.
-- Na Sprint 1 o front tem: login, layout, página Início, lista e cadastro de
-  estudantes.
+  (React), que consome a API em `/api` através do gateway (ou diretamente via `VITE_API_URL` em produção).
+- O frontend cobre todo o fluxo das Fases 01 a 04: login com Refresh Token Rotation (RTR), perfil e permissões, painel gerencial com alertas de evasão (`InicioPage`), cadastro/edição/inativação de estudantes, Central de Prontuários (Estudo de Caso, Acompanhamento, Atendimentos, Plano de Ação, PEI/PEA e RAI docente), Cursos e Disciplinas e Trilha de Auditoria LGPD.
 ## 2. Stack
  
 - React + TypeScript, criado com Vite (template `react-ts`)
@@ -58,19 +57,23 @@ Organização **por funcionalidade** (package by feature):
 ```plaintext
 src/
 ├── api/
-│   └── http.ts                 # cliente Axios (baseURL '/api'): token no header e tratamento de 401
+│   ├── http.ts                 # cliente Axios (X-API-Version: 1, token JWT e interceptor 401 com RTR)
+│   └── http.test.ts            # testes Vitest do fluxo de renovação 401 e logout
 ├── assets/                     # logos e imagens (clai-logo.svg, ilustracao.png)
 ├── features/
-│   ├── auth/                   # LoginPage, authService, authContext, AuthProvider,
-│   │                           # useAuth, ProtectedRoute
-│   ├── inicio/                 # InicioPage
-│   └── estudantes/             # EstudantesListPage, EstudanteFormPage, estudanteService,
-│                               # validacao
+│   ├── academico/              # InformacoesAcademicasPage, cursoService, disciplinaService
+│   ├── acompanhamento/         # AcompanhamentoAtendimentosTab, acompanhamentoService, atendimentoService
+│   ├── auditoria/              # AuditoriaPage, auditoriaService
+│   ├── auth/                   # LoginPage, MeuPerfilPage, authService, AuthProvider, ProtectedRoute
+│   ├── documentos/             # DocumentosPedagogicosTab, PlanoAcaoSection, PeiPeaSection, RaiDisciplinaPanel e services
+│   ├── estudantes/             # EstudantesListPage, EstudanteFormPage, EstudanteDetalhePage, ProntuariosPage
+│   ├── estudo-caso/            # EstudoCasoTab, estudoCasoService
+│   └── inicio/                 # InicioPage, dashboardService
 ├── shared/
 │   ├── Layout.tsx              # sidebar + cabeçalho com título da página + <Outlet />
 │   └── feedback/               # Mensagem, ToastProvider, toastContext, useToast
-├── types/                      # auth.ts, estudante.ts
-├── App.tsx                     # rotas
+├── types/                      # academico.ts, auditoria.ts, auth.ts, documentos.ts, estudante.ts, etc.
+├── App.tsx                     # rotas SPA
 ├── main.tsx                    # BrowserRouter + AuthProvider + ToastProvider
 └── index.css                   # Tailwind, @theme (cores e fonte)
 ```
@@ -79,26 +82,34 @@ Novas funcionalidades (estudo de caso, atendimento etc.) ganham a sua pasta em
 `features/`. Código usado por mais de uma funcionalidade vai em `shared/`.
  
 ## 6. Rotas e autenticação
- 
-| Rota                | Acesso     | Observação                                  |
-| ------------------- | ---------- | ------------------------------------------- |
-| `/login`            | público    | quem já está logado vai para `/inicio`       |
-| `/inicio`           | protegida  | destino padrão após o login                  |
-| `/estudantes`       | protegida  | lista                                        |
-| `/estudantes/novo`  | protegida  | cadastro                                     |
-| `*`                 | —          | redireciona para `/inicio`                   |
+
+| Rota                         | Acesso    | Observação                                              |
+| ---------------------------- | --------- | ------------------------------------------------------- |
+| `/login`                     | público   | quem já está logado vai para `/inicio`                  |
+| `/inicio`                    | protegida | painel gerencial com cards e alertas de evasão          |
+| `/estudantes`                | protegida | listagem paginada e ações de gestão                     |
+| `/estudantes/novo`           | protegida | cadastro de estudante                                   |
+| `/estudantes/:matricula`     | protegida | prontuário completo com abas (`?aba=`)                  |
+| `/estudantes/:matricula/editar` | protegida | edição de dados cadastrais                           |
+| `/prontuarios`               | protegida | Central de Prontuários com atalhos diretos às abas      |
+| `/informacoes-academicas`    | protegida | gestão de cursos e disciplinas                          |
+| `/auditoria`                 | protegida | Trilha de Auditoria LGPD (restrita a `ROLE_ADMIN` na API) |
+| `/perfil`                    | protegida | dados e roles do usuário logado (`GET /auth/me`)        |
+| `*`                          | —         | redireciona para `/estudantes`                          |
  
 - Rotas protegidas usam `ProtectedRoute` e ficam dentro do `Layout`.
-- O token fica em `localStorage` (chave `token`), gerenciado por `AuthProvider`
+- Os tokens ficam em `localStorage` (chaves `token` e `refreshToken`), gerenciados por `AuthProvider`
   (`signIn`, `signOut`). Isso é simples, mas vulnerável a XSS; registrar a
   decisão no README/docs e rever se o back passar a usar cookie `HttpOnly`.
 - O `http.ts` anexa `Authorization: Bearer <token>` e, em resposta 401 fora do
-  login, limpa o token e volta para `/login`.
+  login, tenta renovar uma vez com o refresh token e repete a chamada. Em caso
+  de refresh 401, limpa a sessão e volta para `/login`.
 - **O front só esconde telas; a autorização real é do backend.** Nunca tratar a
   ocultação de um botão como controle de acesso.
 ## 7. Contrato da API (integrado com o backend)
  
-- `POST /api/auth/login` com `{ username, password }` (`username` recebe o e-mail e é aceito via `@JsonAlias` no backend), retorna `200 { token }` ou `401` (sem revelar se o usuário existe).
+- `POST /api/auth/login` com `{ username, password }` (`username` recebe o e-mail e é aceito via `@JsonAlias` no backend), retorna `200 { token, refreshToken }` ou `401` (sem revelar se o usuário existe).
+- Issue #195: `POST /api/auth/refresh` recebe `{ refreshToken }` e retorna `200 { token, refreshToken }` com refresh rotacionado; token inválido, expirado ou revogado retorna `401`, corpo inválido retorna `400`. `POST /api/auth/logout` recebe `{ refreshToken }` e retorna `204`; token desconhecido retorna `401`. Ambos usam versão 1 por `X-API-Version`, e o backend assume versão 1 se o header não vier.
 - `GET /api/v1/aluno?page={p}&size={s}` retorna página do Spring (`content`, metadados em `page` ou na raiz), ordenada por `nome` e contendo apenas estudantes com `ativo = true`. A tela usa página iniciando em `1` e converte para `0-based` na chamada.
 - `POST /api/v1/aluno` com `{ matricula, nome, curso, origemIdentificacao }` retorna `201` com o estudante criado, `400` para dados inválidos ou `409` em duplicidade de matrícula (lança `EstudanteDuplicadoError`).
 - `InicioPage` consulta `listarEstudantes(1, 1)` para exibir o total real (`totalElements`) retornado pelo backend.
@@ -192,14 +203,17 @@ Concluído (entregue no código):
 - Issue #91: integração do frontend com a API real (`/auth/login` e
   `/v1/aluno`), paginação no servidor, contagem real no Início, remoção dos
   dados fictícios de estudantes e tratamento de matrícula duplicada (`409`)
+- Issue #196: armazenamento do par de tokens, renovação compartilhada no
+  interceptor e revogação no logout, com suíte Vitest (`src/api/http.test.ts`).
+- Sprint 2 (issues #113, #114, #120, #121, #123, #125): Meu Perfil (`/auth/me`), Informações Acadêmicas (Cursos e Disciplinas), Estudo de Caso, Acompanhamento Contínuo e Atendimentos Pontuais, além de edição/inativação de estudantes.
+- Sprint 3 (issues #172, #173, #174, #175, #176, #187): Central de Prontuários (`/prontuarios`), Plano de Ação Institucional, PEI e Gerenciador de PEAs por Disciplina, Relatório RAI Docente, Painel de Trilha de Auditoria LGPD (`/auditoria`) e Painel Gerencial com Alertas de Evasão (`InicioPage`).
 
-Próximos passos:
- 
-- Telas/ações de visualizar, editar (`PUT /v1/aluno/{matricula}`) e inativar
-  estudante (`PATCH /v1/aluno/{matricula}`) quando entrarem no escopo
-- Busca por matrícula/nome na listagem (`GET /v1/aluno/{matricula}` ou filtro)
+Próximos passos (pós-MVP):
+
+- Ampliar cobertura de testes automatizados (Vitest / Testing Library) para formulários e fluxos críticos.
+- Suporte a futuras telas administrativas (gestão de usuários/roles e exportação de relatórios).
 
 Em aberto:
  
 - Fonte única do app (Inter ou Plus Jakarta Sans)
-- Testes automatizados do front (ainda não há)
+- Cobertura automatizada do front ainda é parcial; Vitest foi configurado na issue #196 para testes focados de autenticação (`npm test`).

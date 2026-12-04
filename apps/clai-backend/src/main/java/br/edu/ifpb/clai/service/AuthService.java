@@ -1,7 +1,9 @@
 package br.edu.ifpb.clai.service;
 
+import br.edu.ifpb.clai.model.Role;
 import br.edu.ifpb.clai.model.Usuario;
 import br.edu.ifpb.clai.model.dto.LoginRequest;
+import br.edu.ifpb.clai.model.dto.RefreshTokenRequest;
 import br.edu.ifpb.clai.model.dto.TokenResponse;
 import br.edu.ifpb.clai.model.dto.UsuarioMeResponse;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
@@ -11,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -20,18 +23,22 @@ public class AuthService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RefreshTokenService refreshTokenService;
     private final String hashFicticio;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            RefreshTokenService refreshTokenService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.refreshTokenService = refreshTokenService;
         this.hashFicticio = passwordEncoder.encode(SENHA_FICTICIA);
     }
 
+    @Transactional
     public TokenResponse autenticar(LoginRequest request) {
         if (request == null
                 || request.email() == null
@@ -55,17 +62,47 @@ public class AuthService {
         }
 
         Usuario usuario = usuarioOpt.get();
-        if (usuario.getId() != null) {
-            List<String> roles = usuarioRepository.findRoleNamesByUsuarioId(usuario.getId());
-            if (roles != null && !roles.isEmpty()) {
-                usuario.setRoles(roles);
+        if (usuario.getRoles().isEmpty() && usuario.getId() != null) {
+            List<String> rolesBanco = usuarioRepository.findRoleNamesByUsuarioId(usuario.getId());
+            if (rolesBanco != null && !rolesBanco.isEmpty()) {
+                usuario.definirRoles(rolesBanco.stream()
+                        .map(nome -> new Role(nome, null))
+                        .toList());
             }
         }
 
         String token = jwtService.gerarToken(usuario);
-        return new TokenResponse(token);
+        return new TokenResponse(token, refreshTokenService.emitir(usuario));
     }
 
+    @Transactional
+    public TokenResponse renovar(RefreshTokenRequest request) {
+        if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
+            throw new CredenciaisInvalidasException();
+        }
+        var refreshToken = refreshTokenService.obterValidoParaRotacao(request.refreshToken());
+        Usuario usuario = refreshToken.getUsuario();
+        if (usuario == null || !usuario.isAtivo()) {
+            refreshToken.revogar();
+            if (usuario != null && usuario.getId() != null) {
+                refreshTokenService.revogarTodosDoUsuario(usuario.getId());
+            }
+            throw new CredenciaisInvalidasException();
+        }
+        refreshToken.revogar();
+        String token = jwtService.gerarToken(usuario);
+        return new TokenResponse(token, refreshTokenService.emitir(usuario));
+    }
+
+    @Transactional
+    public void logout(RefreshTokenRequest request) {
+        if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
+            throw new CredenciaisInvalidasException();
+        }
+        refreshTokenService.revogar(request.refreshToken());
+    }
+
+    @Transactional(readOnly = true)
     public UsuarioMeResponse obterUsuarioLogado(Authentication authentication) {
         if (authentication == null
                 || !authentication.isAuthenticated()
@@ -82,12 +119,12 @@ public class AuthService {
 
         return usuarioRepository.findByEmail(email.trim())
                 .map(usuario -> {
-                    List<String> roles = rolesContexto;
-                    if (roles.isEmpty() && usuario.getId() != null) {
+                    List<String> roles = usuario.getRoles();
+                    if ((roles == null || roles.isEmpty()) && usuario.getId() != null) {
                         roles = usuarioRepository.findRoleNamesByUsuarioId(usuario.getId());
                     }
                     if (roles == null || roles.isEmpty()) {
-                        roles = usuario.getRoles();
+                        roles = rolesContexto;
                     }
                     return new UsuarioMeResponse(
                             usuario.getId(),
@@ -101,6 +138,6 @@ public class AuthService {
                         email.trim(),
                         true,
                         null,
-                        rolesContexto.isEmpty() ? List.of("ROLE_ADMIN") : rolesContexto));
+                        rolesContexto));
     }
 }

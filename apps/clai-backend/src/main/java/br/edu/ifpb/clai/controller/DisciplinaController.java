@@ -8,6 +8,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +30,7 @@ public class DisciplinaController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI')")
     public ResponseEntity<DisciplinaResponse> criar(
             @RequestBody @Valid DisciplinaRequest request,
             UriComponentsBuilder uriBuilder) {
@@ -64,6 +66,7 @@ public class DisciplinaController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI')")
     public ResponseEntity<DisciplinaResponse> atualizar(
             @PathVariable Long id,
             @RequestBody @Valid DisciplinaRequest request) {
@@ -74,6 +77,7 @@ public class DisciplinaController {
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI')")
     public ResponseEntity<Void> atualizarStatus(
             @PathVariable Long id,
             @RequestBody @Valid DisciplinaUpdateStatusRequest request) {

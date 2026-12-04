@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -27,6 +28,7 @@ public class AlunoController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI', 'PEDAGOGICO')")
     public ResponseEntity<AlunoResponse> criar(@RequestBody @Valid AlunoRequest request, UriComponentsBuilder uriBuilder) {
         AlunoResponse response = alunoService.criar(request);
         URI uri = uriBuilder.path("/alunos/{matricula}").buildAndExpand(response.matricula()).toUri();
@@ -35,8 +37,10 @@ public class AlunoController {
 
     @GetMapping
     public ResponseEntity<Page<AlunoResponse>> listar(
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) String curso,
             @PageableDefault(size = 10, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
-        Page<AlunoResponse> alunos = alunoService.listarAtivos(pageable);
+        Page<AlunoResponse> alunos = alunoService.listarAtivos(busca, curso, pageable);
         return ResponseEntity.ok(alunos);
     }
 
@@ -46,12 +50,14 @@ public class AlunoController {
         return ResponseEntity.ok(response);
     }
     @PutMapping("/{matricula}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI', 'PEDAGOGICO')")
     public ResponseEntity<AlunoResponse> atualizar(@PathVariable String matricula, @RequestBody @Valid AlunoUpdateRequest request) {
         AlunoResponse response = alunoService.atualizar(matricula, request);
         return ResponseEntity.ok(response);
     }
 
     @PatchMapping("/{matricula}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CLAI', 'PEDAGOGICO')")
     public ResponseEntity<Void> atualizarStatus(@PathVariable String matricula, @RequestBody @Valid AlunoUpdateStatusRequest request) {
         alunoService.atualizarStatus(matricula, request);
         return ResponseEntity.noContent().build();

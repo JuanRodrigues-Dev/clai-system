@@ -23,7 +23,7 @@ export interface FiltrosEstudante {
 // "pagina" começa em 1 na tela; a API começa em 0. O backend lista só os ativos, por nome.
 export async function listarEstudantes(
   pagina = 1,
-  tamanho = 10,
+  tamanho = 20,
   filtros?: FiltrosEstudante,
 ): Promise<Pagina<Estudante>> {
   const response = await http.get<PaginaApi>('/alunos', {

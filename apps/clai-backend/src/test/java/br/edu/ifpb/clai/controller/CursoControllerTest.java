@@ -68,7 +68,7 @@ class CursoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveCadastrarCursoComSucessoERetornarLocation() throws Exception {
         CursoRequest request = request();
         when(cursoService.criar(any(CursoRequest.class))).thenReturn(cursoResponse());
@@ -86,7 +86,7 @@ class CursoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar400QuandoPayloadForInvalido() throws Exception {
         CursoRequest request = new CursoRequest("", "");
 
@@ -99,7 +99,7 @@ class CursoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar409QuandoCursoJaExistir() throws Exception {
         when(cursoService.criar(any(CursoRequest.class)))
                 .thenThrow(new ConflitoDeDadosException(
@@ -141,7 +141,7 @@ class CursoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveAtualizarCursoComSucesso() throws Exception {
         CursoResponse atualizado = new CursoResponse(
             1L,
@@ -163,7 +163,7 @@ class CursoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveAtualizarStatusDoCursoComSucesso() throws Exception {
         CursoUpdateStatusRequest request = new CursoUpdateStatusRequest(false);
         doNothing().when(cursoService)
@@ -177,7 +177,7 @@ class CursoControllerTest {
     }
 
     @Test
-    @WithMockUser
+    @WithMockUser(roles = "CLAI")
     void deveRetornar404AoAtualizarStatusDeCursoInexistente() throws Exception {
         CursoUpdateStatusRequest request = new CursoUpdateStatusRequest(false);
 
@@ -191,6 +191,16 @@ class CursoControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    @WithMockUser(roles = "PROFESSOR")
+    void deveNegarEscritaEmCursosParaProfessor() throws Exception {
+        mockMvc.perform(post("/cursos")
+                        .header("X-API-Version", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request())))
+                .andExpect(status().isForbidden());
     }
 
     private static CursoRequest request() {
