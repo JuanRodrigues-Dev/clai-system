@@ -1,18 +1,37 @@
 import { useEffect, useState } from 'react'
-import { CheckCircle2, LoaderCircle, Mail, ShieldCheck, UserCheck } from 'lucide-react'
+import {
+  CheckCircle2,
+  LoaderCircle,
+  Mail,
+  Moon,
+  ShieldCheck,
+  Sun,
+  UserCheck,
+} from 'lucide-react'
 import type { PerfilUsuario } from '../../types/auth'
 import { obterPerfilLogado } from './authService'
 import { formatarNomeRole, obterInfoRole } from '../../shared/roleLabels'
+import { aplicarTema, obterTemaSalvo, type TemaAplicacao } from '../../shared/theme'
 
 export default function MeuPerfilPage() {
   const [perfil, setPerfil] = useState<PerfilUsuario | null>(null)
   const [carregando, setCarregando] = useState(true)
+  const [tema, setTema] = useState<TemaAplicacao>(() => obterTemaSalvo())
 
   useEffect(() => {
     obterPerfilLogado()
       .then(setPerfil)
       .finally(() => setCarregando(false))
   }, [])
+
+  function handleSelecionarTema(novoTema: TemaAplicacao) {
+    setTema(novoTema)
+    aplicarTema(novoTema)
+  }
+
+  function handleAlternarModoEscuro() {
+    handleSelecionarTema(tema === 'dark' ? 'light' : 'dark')
+  }
 
   if (carregando) {
     return (
@@ -28,6 +47,8 @@ export default function MeuPerfilPage() {
     ativo: true,
     roles: ['ROLE_ADMIN'],
   }
+
+  const modoEscuroAtivo = tema === 'dark'
 
   return (
     <div className="space-y-6">
@@ -86,6 +107,102 @@ export default function MeuPerfilPage() {
             </dd>
           </div>
         </dl>
+      </section>
+
+      {/* Card de Preferências de Aparência (Modo Escuro disponível para todos os perfis da CLAI) */}
+      <section aria-labelledby="titulo-preferencias-tema" className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+              {modoEscuroAtivo ? (
+                <Moon className="size-5" aria-hidden="true" />
+              ) : (
+                <Sun className="size-5" aria-hidden="true" />
+              )}
+            </div>
+            <div>
+              <h2 id="titulo-preferencias-tema" className="text-lg font-bold text-slate-900">
+                Aparência e Conforto Visual
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                Alterne entre o tema claro e o modo escuro conforme sua preferência de leitura.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={modoEscuroAtivo}
+            aria-label="Ativar modo escuro"
+            onClick={handleAlternarModoEscuro}
+            className={`inline-flex items-center gap-2.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              modoEscuroAtivo
+                ? 'border-blue-600 bg-blue-600 text-white'
+                : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <span
+              className={`size-2.5 rounded-full transition ${
+                modoEscuroAtivo ? 'bg-white' : 'bg-slate-400'
+              }`}
+              aria-hidden="true"
+            />
+            {modoEscuroAtivo ? 'Modo Escuro Ativado' : 'Modo Escuro Desativado'}
+          </button>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <button
+            type="button"
+            aria-pressed={!modoEscuroAtivo}
+            onClick={() => handleSelecionarTema('light')}
+            className={`flex items-start gap-3.5 rounded-xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              !modoEscuroAtivo
+                ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600/20'
+                : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+                !modoEscuroAtivo ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              <Sun className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <span className="block text-sm font-bold text-slate-900">Modo Claro</span>
+              <span className="mt-0.5 block text-xs text-slate-600">
+                Aparência institucional padrão com superfícies claras de alto brilho.
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={modoEscuroAtivo}
+            onClick={() => handleSelecionarTema('dark')}
+            className={`flex items-start gap-3.5 rounded-xl border p-4 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+              modoEscuroAtivo
+                ? 'border-blue-600 bg-blue-50/70 ring-1 ring-blue-600/20'
+                : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-slate-50'
+            }`}
+          >
+            <span
+              className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
+                modoEscuroAtivo ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              <Moon className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <span className="block text-sm font-bold text-slate-900">Modo Escuro</span>
+              <span className="mt-0.5 block text-xs text-slate-600">
+                Reduz a luminosidade da tela em ambientes com pouca luz, mantendo impressões em fundo claro.
+              </span>
+            </div>
+          </button>
+        </div>
       </section>
 
       {/* Card de Permissões e Perfis de Acesso */}
