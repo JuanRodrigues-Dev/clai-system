@@ -14,3 +14,200 @@
 body {
   font-family: var(--font-sans);
 }
+
+/* Modo Escuro global aplicado apenas em tela (mantém fundo claro na impressão / PDF) */
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    background-color: #0b1120;
+    color: #e2e8f0;
+  }
+
+  html.dark body {
+    background-color: #0b1120;
+    color: #e2e8f0;
+  }
+
+  /* Superfícies principais e aninhadas */
+  html.dark .bg-slate-50 {
+    background-color: #0b1120;
+  }
+
+  html.dark .bg-white {
+    background-color: #111827;
+  }
+
+  html.dark .bg-white .bg-slate-50,
+  html.dark .bg-slate-50\/70,
+  html.dark .bg-slate-50\/80 {
+    background-color: #172033;
+  }
+
+  html.dark .bg-slate-100 {
+    background-color: #1e293b;
+  }
+
+  html.dark .bg-clai-100 {
+    background-color: rgba(30, 58, 138, 0.32);
+  }
+
+  html.dark aside.bg-clai-950,
+  html.dark div.bg-clai-950 {
+    background-color: #041d3d;
+    border-color: #1e293b;
+  }
+
+  html.dark .bg-slate-900:not([class*="bg-slate-900/"]) {
+    background-color: #1e293b;
+    border: 1px solid #334155;
+  }
+
+  /* Campos de formulário e botões secundários com superfície branca */
+  html.dark input:not([type="checkbox"]):not([type="radio"]),
+  html.dark select,
+  html.dark textarea {
+    background-color: #0f172a;
+    color: #f8fafc;
+    border-color: #334155;
+  }
+
+  html.dark input::placeholder,
+  html.dark textarea::placeholder {
+    color: #64748b;
+  }
+
+  html.dark button.bg-white,
+  html.dark a.bg-white {
+    background-color: #1e293b;
+  }
+
+  html.dark .hover\:bg-slate-50:hover {
+    background-color: #1e293b;
+  }
+
+  html.dark .hover\:bg-slate-100:hover {
+    background-color: #27354d;
+  }
+
+  /* Bordas e divisores */
+  html.dark .border-slate-100 {
+    border-color: #1e293b;
+  }
+
+  html.dark .border-slate-200 {
+    border-color: #283548;
+  }
+
+  html.dark .border-slate-300 {
+    border-color: #3b4a63;
+  }
+
+  html.dark .divide-slate-100 > :not(:last-child),
+  html.dark .divide-slate-200 > :not(:last-child) {
+    border-color: #1e293b;
+  }
+
+  /* Hierarquia tipográfica com contraste adequado */
+  html.dark .text-slate-900,
+  html.dark .text-clai-950,
+  html.dark .text-clai-900,
+  html.dark .text-indigo-950 {
+    color: #f8fafc;
+  }
+
+  html.dark .text-slate-800 {
+    color: #f1f5f9;
+  }
+
+  html.dark .text-slate-700 {
+    color: #cbd5e1;
+  }
+
+  html.dark .text-slate-600,
+  html.dark .text-slate-500 {
+    color: #94a3b8;
+  }
+
+  html.dark .text-clai-700 {
+    color: #60a5fa;
+  }
+
+  /* Badges, alertas e blocos informativos translúcidos */
+  html.dark .bg-blue-50,
+  html.dark .bg-blue-50\/60,
+  html.dark .bg-blue-50\/70,
+  html.dark .bg-blue-100 {
+    background-color: rgba(37, 99, 235, 0.16);
+  }
+
+  html.dark .border-blue-100,
+  html.dark .border-blue-200 {
+    border-color: rgba(96, 165, 250, 0.32);
+  }
+
+  html.dark .text-blue-700,
+  html.dark .text-blue-800,
+  html.dark .text-blue-900 {
+    color: #93c5fd;
+  }
+
+  html.dark .bg-indigo-50,
+  html.dark .bg-indigo-50\/40 {
+    background-color: rgba(99, 102, 241, 0.16);
+  }
+
+  html.dark .border-indigo-100,
+  html.dark .border-indigo-200 {
+    border-color: rgba(129, 140, 248, 0.32);
+  }
+
+  html.dark .text-indigo-700 {
+    color: #a5b4fc;
+  }
+
+  html.dark .bg-emerald-50 {
+    background-color: rgba(16, 185, 129, 0.15);
+  }
+
+  html.dark .border-emerald-200 {
+    border-color: rgba(52, 211, 153, 0.32);
+  }
+
+  html.dark .text-emerald-700,
+  html.dark .text-emerald-800 {
+    color: #6ee7b7;
+  }
+
+  html.dark .bg-amber-50,
+  html.dark .hover\:bg-amber-50:hover,
+  html.dark .hover\:bg-amber-100:hover {
+    background-color: rgba(245, 158, 11, 0.15);
+  }
+
+  html.dark .border-amber-200,
+  html.dark .border-amber-300 {
+    border-color: rgba(251, 191, 36, 0.35);
+  }
+
+  html.dark .text-amber-700,
+  html.dark .text-amber-800,
+  html.dark .text-amber-900 {
+    color: #fcd34d;
+  }
+
+  html.dark .bg-red-50,
+  html.dark .bg-rose-50 {
+    background-color: rgba(239, 68, 68, 0.15);
+  }
+
+  html.dark .border-red-200,
+  html.dark .border-rose-200 {
+    border-color: rgba(248, 113, 113, 0.35);
+  }
+
+  html.dark .text-red-700,
+  html.dark .text-red-800,
+  html.dark .text-rose-700 {
+    color: #fca5a5;
+  }
+}
