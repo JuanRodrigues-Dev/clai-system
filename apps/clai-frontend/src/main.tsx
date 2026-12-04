@@ -5,7 +5,10 @@ import { AuthProvider } from './features/auth/AuthProvider'
 import { ToastProvider } from './shared/feedback/ToastProvider'
 import '@fontsource-variable/plus-jakarta-sans'  
 import './index.css'
+import { inicializarTema } from './shared/theme'
 import App from './App.tsx'
+
+inicializarTema()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
