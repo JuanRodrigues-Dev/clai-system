@@ -1,6 +1,7 @@
 package br.edu.ifpb.clai.service;
 
 import br.edu.ifpb.clai.model.Role;
+import br.edu.ifpb.clai.model.RefreshToken;
 import br.edu.ifpb.clai.model.Usuario;
 import br.edu.ifpb.clai.model.dto.LoginRequest;
 import br.edu.ifpb.clai.model.dto.RefreshTokenRequest;
@@ -24,17 +25,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final AuditoriaAutenticacaoService auditoriaAutenticacaoService;
     private final String hashFicticio;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            RefreshTokenService refreshTokenService) {
+            RefreshTokenService refreshTokenService,
+            AuditoriaAutenticacaoService auditoriaAutenticacaoService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.auditoriaAutenticacaoService = auditoriaAutenticacaoService;
         this.hashFicticio = passwordEncoder.encode(SENHA_FICTICIA);
     }
 
@@ -58,6 +62,8 @@ public class AuthService {
         boolean senhaValida = passwordEncoder.matches(request.senha(), hashParaComparar);
 
         if (usuarioOpt.isEmpty() || !usuarioOpt.get().isAtivo() || !senhaValida) {
+            Long usuarioId = usuarioOpt.map(Usuario::getId).orElse(null);
+            auditoriaAutenticacaoService.registrar(EventoAutenticacao.LOGIN_FALHA, usuarioId);
             throw new CredenciaisInvalidasException();
         }
 
@@ -72,34 +78,54 @@ public class AuthService {
         }
 
         String token = jwtService.gerarToken(usuario);
-        return new TokenResponse(token, refreshTokenService.emitir(usuario));
+        String refreshToken = refreshTokenService.emitir(usuario);
+        auditoriaAutenticacaoService.registrar(EventoAutenticacao.LOGIN_SUCESSO, usuario.getId());
+        return new TokenResponse(token, refreshToken);
     }
 
     @Transactional
     public TokenResponse renovar(RefreshTokenRequest request) {
         if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
+            auditoriaAutenticacaoService.registrar(EventoAutenticacao.RENOVACAO_FALHA, null);
             throw new CredenciaisInvalidasException();
         }
-        var refreshToken = refreshTokenService.obterValidoParaRotacao(request.refreshToken());
+        RefreshToken refreshToken;
+        try {
+            refreshToken = refreshTokenService.obterValidoParaRotacao(request.refreshToken());
+        } catch (CredenciaisInvalidasException ex) {
+            auditoriaAutenticacaoService.registrar(EventoAutenticacao.RENOVACAO_FALHA, null);
+            throw ex;
+        }
         Usuario usuario = refreshToken.getUsuario();
         if (usuario == null || !usuario.isAtivo()) {
             refreshToken.revogar();
             if (usuario != null && usuario.getId() != null) {
                 refreshTokenService.revogarTodosDoUsuario(usuario.getId());
             }
+            auditoriaAutenticacaoService.registrar(
+                    EventoAutenticacao.RENOVACAO_FALHA, usuario == null ? null : usuario.getId());
             throw new CredenciaisInvalidasException();
         }
         refreshToken.revogar();
         String token = jwtService.gerarToken(usuario);
-        return new TokenResponse(token, refreshTokenService.emitir(usuario));
+        String novoRefreshToken = refreshTokenService.emitir(usuario);
+        auditoriaAutenticacaoService.registrar(EventoAutenticacao.RENOVACAO_SUCESSO, usuario.getId());
+        return new TokenResponse(token, novoRefreshToken);
     }
 
     @Transactional
     public void logout(RefreshTokenRequest request) {
         if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
+            auditoriaAutenticacaoService.registrar(EventoAutenticacao.LOGOUT_FALHA, null);
             throw new CredenciaisInvalidasException();
         }
-        refreshTokenService.revogar(request.refreshToken());
+        try {
+            Long usuarioId = refreshTokenService.revogar(request.refreshToken());
+            auditoriaAutenticacaoService.registrar(EventoAutenticacao.LOGOUT_SUCESSO, usuarioId);
+        } catch (CredenciaisInvalidasException ex) {
+            auditoriaAutenticacaoService.registrar(EventoAutenticacao.LOGOUT_FALHA, null);
+            throw ex;
+        }
     }
 
     @Transactional(readOnly = true)

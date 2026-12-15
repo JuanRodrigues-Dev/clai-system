@@ -36,6 +36,7 @@ class AuthServiceTest {
     private JwtService jwtService;
     private RefreshTokenRepository refreshTokenRepository;
     private RefreshTokenService refreshTokenService;
+    private AuditoriaAutenticacaoService auditoriaAutenticacaoService;
     private AuthService authService;
 
     @BeforeEach
@@ -48,7 +49,121 @@ class AuthServiceTest {
                 new ObjectMapper());
         refreshTokenRepository = mock(RefreshTokenRepository.class);
         refreshTokenService = new RefreshTokenService(refreshTokenRepository, 168);
-        authService = new AuthService(usuarioRepository, passwordEncoder, jwtService, refreshTokenService);
+        auditoriaAutenticacaoService = mock(AuditoriaAutenticacaoService.class);
+        authService = new AuthService(
+                usuarioRepository, passwordEncoder, jwtService, refreshTokenService, auditoriaAutenticacaoService);
+    }
+
+    @Test
+    void deveAuditarFalhaDeLoginSemIdentificadorQuandoContaNaoExiste() {
+        when(usuarioRepository.findByEmail("desconhecido@ifpb.edu.br")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.autenticar(
+                new LoginRequest("desconhecido@ifpb.edu.br", "senha-super-secreta")))
+                .isInstanceOf(CredenciaisInvalidasException.class);
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.LOGIN_FALHA, null);
+    }
+
+    @Test
+    void deveAuditarLoginBemSucedidoComIdInterno() throws Exception {
+        Usuario usuario = new Usuario("usuario@ifpb.edu.br", passwordEncoder.encode("senha-correta"));
+        definirIdUsuario(usuario, 42L);
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+
+        assertThat(authService.autenticar(new LoginRequest(usuario.getEmail(), "senha-correta")))
+                .isNotNull();
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.LOGIN_SUCESSO, 42L);
+    }
+
+    @Test
+    void deveAuditarFalhaGenericaNaRenovacaoSemRegistrarToken() {
+        when(refreshTokenRepository.findByTokenForUpdate("token-refresh-invalido"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.renovar(new RefreshTokenRequest("token-refresh-invalido")))
+                .isInstanceOf(CredenciaisInvalidasException.class);
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.RENOVACAO_FALHA, null);
+    }
+
+    @Test
+    void deveAuditarRenovacaoBemSucedidaComIdInterno() throws Exception {
+        Usuario usuario = new Usuario("usuario@ifpb.edu.br", "hash-ficticio");
+        definirIdUsuario(usuario, 43L);
+        RefreshToken refreshToken = new RefreshToken(
+                usuario, "token-refresh-valido", java.time.Instant.now().plusSeconds(3600));
+        when(refreshTokenRepository.findByTokenForUpdate("token-refresh-valido"))
+                .thenReturn(Optional.of(refreshToken));
+
+        assertThat(authService.renovar(new RefreshTokenRequest("token-refresh-valido")))
+                .isNotNull();
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.RENOVACAO_SUCESSO, 43L);
+    }
+
+    @Test
+    void deveAuditarLogoutBemSucedido() throws Exception {
+        Usuario usuario = new Usuario("usuario@ifpb.edu.br", "hash-ficticio");
+        definirIdUsuario(usuario, 44L);
+        RefreshToken refreshToken = new RefreshToken(
+                usuario, "token-refresh-logout", java.time.Instant.now().plusSeconds(3600));
+        when(refreshTokenRepository.findByTokenForUpdate("token-refresh-logout"))
+                .thenReturn(Optional.of(refreshToken));
+
+        authService.logout(new RefreshTokenRequest("token-refresh-logout"));
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.LOGOUT_SUCESSO, 44L);
+    }
+
+    @Test
+    void deveAuditarFalhaGenericaNoLogoutSemRegistrarToken() {
+        when(refreshTokenRepository.findByTokenForUpdate("token-refresh-desconhecido"))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.logout(new RefreshTokenRequest("token-refresh-desconhecido")))
+                .isInstanceOf(CredenciaisInvalidasException.class);
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.LOGOUT_FALHA, null);
+    }
+
+    @Test
+    void falhaAoAuditarNaoAlteraResultadoDaAutenticacao() {
+        Usuario usuario = new Usuario("usuario@ifpb.edu.br", passwordEncoder.encode("senha-correta"));
+        when(usuarioRepository.findByEmail(usuario.getEmail())).thenReturn(Optional.of(usuario));
+        AuditoriaService auditoriaServiceComFalha = mock(AuditoriaService.class);
+        org.mockito.Mockito.doThrow(new RuntimeException("falha interna com texto sensível"))
+                .when(auditoriaServiceComFalha)
+                .registrarEventoAutenticacao(EventoAutenticacao.LOGIN_SUCESSO, null, null);
+        auditoriaAutenticacaoService = new AuditoriaAutenticacaoService(auditoriaServiceComFalha);
+        authService = new AuthService(
+                usuarioRepository, passwordEncoder, jwtService, refreshTokenService, auditoriaAutenticacaoService);
+
+        assertThat(authService.autenticar(new LoginRequest(usuario.getEmail(), "senha-correta")))
+                .isNotNull();
+    }
+
+    @Test
+    void deveAuditarFalhaDeRenovacaoQuandoRequisicaoForNula() {
+        assertThatThrownBy(() -> authService.renovar(null))
+                .isInstanceOf(CredenciaisInvalidasException.class);
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.RENOVACAO_FALHA, null);
+    }
+
+    @Test
+    void deveAuditarFalhaDeLogoutQuandoRefreshTokenEstiverEmBranco() {
+        assertThatThrownBy(() -> authService.logout(new RefreshTokenRequest(" ")))
+                .isInstanceOf(CredenciaisInvalidasException.class);
+
+        verify(auditoriaAutenticacaoService).registrar(EventoAutenticacao.LOGOUT_FALHA, null);
+    }
+
+    private static void definirIdUsuario(Usuario usuario, Long id) throws Exception {
+        Field campoId = Usuario.class.getDeclaredField("id");
+        campoId.setAccessible(true);
+        campoId.set(usuario, id);
     }
 
     @Test

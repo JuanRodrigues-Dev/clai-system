@@ -49,6 +49,20 @@ public class AuditoriaService {
         auditoriaLogRepository.save(log);
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void registrarEventoAutenticacao(
+            EventoAutenticacao evento, Long usuarioId, String ipOrigem) {
+        String identificadorUsuario = usuarioId == null ? null : usuarioId.toString();
+        AuditoriaLog log = new AuditoriaLog(
+                "sistema",
+                evento.name(),
+                "AUTENTICACAO",
+                identificadorUsuario,
+                ipOrigem,
+                "resultado=" + evento.resultado());
+        auditoriaLogRepository.save(log);
+    }
+
     @Transactional(readOnly = true)
     public Page<AuditoriaLogResponse> listar(
             String usuarioEmail,

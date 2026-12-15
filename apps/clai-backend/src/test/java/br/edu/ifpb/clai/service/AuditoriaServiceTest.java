@@ -57,6 +57,23 @@ class AuditoriaServiceTest {
     }
 
     @Test
+    void devePersistirEventoDeAutenticacaoComIdentificadorInternoEDetalhesControlados() {
+        auditoriaService.registrarEventoAutenticacao(
+                EventoAutenticacao.RENOVACAO_SUCESSO, 42L, "192.0.2.10");
+
+        ArgumentCaptor<AuditoriaLog> captor = ArgumentCaptor.forClass(AuditoriaLog.class);
+        verify(auditoriaLogRepository).save(captor.capture());
+
+        AuditoriaLog salvo = captor.getValue();
+        assertThat(salvo.getUsuarioEmail()).isEqualTo("sistema");
+        assertThat(salvo.getAcao()).isEqualTo("RENOVACAO_SUCESSO");
+        assertThat(salvo.getRecurso()).isEqualTo("AUTENTICACAO");
+        assertThat(salvo.getIdentificadorRecurso()).isEqualTo("42");
+        assertThat(salvo.getIpOrigem()).isEqualTo("192.0.2.10");
+        assertThat(salvo.getDetalhes()).isEqualTo("resultado=SUCESSO");
+    }
+
+    @Test
     void deveUsarSistemaQuandoUsuarioEstiverEmBranco() {
         auditoriaService.registrar("  ", "CRIACAO", "PEI", "1", null, "detalhes");
 

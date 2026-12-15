@@ -8,6 +8,8 @@ import br.edu.ifpb.clai.repository.*;
 import br.edu.ifpb.clai.service.PeaDisciplinaService;
 import br.edu.ifpb.clai.service.PeiService;
 import br.edu.ifpb.clai.service.AuthService;
+import br.edu.ifpb.clai.service.AuditoriaService;
+import br.edu.ifpb.clai.service.EventoAutenticacao;
 import br.edu.ifpb.clai.service.RefreshTokenService;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -21,6 +23,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -50,6 +55,8 @@ class PeiPostgresIntegrationTest {
     @Autowired PeiRepository peiRepository;
     @Autowired PeaDisciplinaRepository peaRepository;
     @Autowired AuditoriaLogRepository auditoriaRepository;
+    @Autowired AuditoriaService auditoriaService;
+    @Autowired PlatformTransactionManager transactionManager;
     @Autowired UsuarioRepository usuarioRepository;
     @Autowired RefreshTokenRepository refreshTokenRepository;
     @Autowired RefreshTokenService refreshTokenService;
@@ -134,5 +141,29 @@ class PeiPostgresIntegrationTest {
         assertThat(novo.getExpiraEm()).isAfter(inicioEmissao.plus(refreshTokenExpirationHours, ChronoUnit.HOURS));
         assertThat(novo.getExpiraEm()).isBefore(fimVerificacao.plus(refreshTokenExpirationHours, ChronoUnit.HOURS));
         assertThat(resposta.token()).isNotBlank();
+    }
+
+    @Test
+    void eventoDeAutenticacaoPersisteMesmoQuandoTransacaoExternaFalha() {
+        TransactionTemplate transacaoOperacional = new TransactionTemplate(transactionManager);
+        transacaoOperacional.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> transacaoOperacional.executeWithoutResult(status -> {
+                    auditoriaService.registrarEventoAutenticacao(
+                            EventoAutenticacao.LOGIN_SUCESSO, 987654L, "192.0.2.45");
+                    throw new IllegalStateException("falha funcional simulada");
+                }))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("falha funcional simulada");
+
+        AuditoriaLog evento = auditoriaRepository.findAll().stream()
+                .filter(log -> "LOGIN_SUCESSO".equals(log.getAcao()))
+                .filter(log -> "987654".equals(log.getIdentificadorRecurso()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(evento.getUsuarioEmail()).isEqualTo("sistema");
+        assertThat(evento.getRecurso()).isEqualTo("AUTENTICACAO");
+        assertThat(evento.getIpOrigem()).isEqualTo("192.0.2.45");
+        assertThat(evento.getDetalhes()).isEqualTo("resultado=SUCESSO");
     }
 }

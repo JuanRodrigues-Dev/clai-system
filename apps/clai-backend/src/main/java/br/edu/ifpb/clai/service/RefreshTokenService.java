@@ -53,11 +53,12 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public void revogar(String token) {
+    public Long revogar(String token) {
         RefreshToken refreshToken = refreshTokenRepository.findByTokenForUpdate(token)
                 .orElseThrow(CredenciaisInvalidasException::new);
         refreshToken.revogar();
         refreshTokenRepository.save(refreshToken);
+        return refreshToken.getUsuario() == null ? null : refreshToken.getUsuario().getId();
     }
 
     @Transactional
