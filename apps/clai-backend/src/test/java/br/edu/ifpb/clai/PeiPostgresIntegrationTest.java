@@ -69,7 +69,7 @@ class PeiPostgresIntegrationTest {
     @BeforeEach
     void preparar() {
         Curso curso = new Curso();
-        curso.setNome("Curso Integração");
+        curso.setNome("Curso Integração " + UUID.randomUUID());
         curso.setNivel("Graduação");
         curso = cursoRepository.save(curso);
         disciplina = new Disciplina();
@@ -165,5 +165,38 @@ class PeiPostgresIntegrationTest {
         assertThat(evento.getRecurso()).isEqualTo("AUTENTICACAO");
         assertThat(evento.getIpOrigem()).isEqualTo("192.0.2.45");
         assertThat(evento.getDetalhes()).isEqualTo("resultado=SUCESSO");
+    }
+
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void reutilizacaoDeRefreshTokenRevogaSessoesAtivasMesmoCom401() {
+        Usuario usuario = usuarioRepository.saveAndFlush(
+                new Usuario("reuse-" + UUID.randomUUID() + "@ifpb.edu.br", "hash"));
+
+        String tokenReutilizado = refreshTokenService.emitir(usuario);
+        refreshTokenService.revogar(tokenReutilizado);
+
+        String tokenAtivo = refreshTokenService.emitir(usuario);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                () -> authService.renovar(new RefreshTokenRequest(tokenReutilizado)))
+                .isInstanceOf(br.edu.ifpb.clai.service.CredenciaisInvalidasException.class);
+
+        Boolean tokenFoiRevogado = new TransactionTemplate(transactionManager)
+                .execute(status -> refreshTokenRepository
+                        .findByTokenForUpdate(tokenAtivo)
+                        .orElseThrow()
+                        .isRevogado());
+
+        assertThat(tokenFoiRevogado).isTrue();
+
+        AuditoriaLog evento = auditoriaRepository.findAll().stream()
+                .filter(log -> "REFRESH_TOKEN_REUTILIZADO".equals(log.getAcao()))
+                .filter(log -> usuario.getId().toString().equals(log.getIdentificadorRecurso()))
+                .findFirst()
+                .orElseThrow();
+
+        assertThat(evento.getRecurso()).isEqualTo("AUTENTICACAO");
+        assertThat(evento.getDetalhes()).isEqualTo("resultado=FALHA");
     }
 }

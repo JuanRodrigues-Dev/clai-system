@@ -7,7 +7,8 @@ public enum EventoAutenticacao {
     RENOVACAO_SUCESSO("SUCESSO"),
     RENOVACAO_FALHA("FALHA"),
     LOGOUT_SUCESSO("SUCESSO"),
-    LOGOUT_FALHA("FALHA");
+    LOGOUT_FALHA("FALHA"),
+    REFRESH_TOKEN_REUTILIZADO("FALHA");
 
     private final String resultado;
 

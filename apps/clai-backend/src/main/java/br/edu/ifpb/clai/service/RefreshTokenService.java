@@ -35,29 +35,44 @@ public class RefreshTokenService {
         byte[] bytes = new byte[TOKEN_BYTES];
         SECURE_RANDOM.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+
         refreshTokenRepository.save(new RefreshToken(
                 usuario,
                 token,
                 Instant.now().plus(expirationHours, ChronoUnit.HOURS)));
+
         return token;
     }
 
     @Transactional
-    public RefreshToken obterValidoParaRotacao(String token) {
-        RefreshToken refreshToken = refreshTokenRepository.findByTokenForUpdate(token)
-                .orElseThrow(CredenciaisInvalidasException::new);
-        if (refreshToken.isRevogado() || refreshToken.estaExpirado(Instant.now())) {
-            throw new CredenciaisInvalidasException();
+    public ResultadoRotacaoRefreshToken obterResultadoParaRotacao(String token) {
+        var resultado = refreshTokenRepository.findByTokenForUpdate(token);
+
+        if (resultado.isEmpty()) {
+            return ResultadoRotacaoRefreshToken.invalido();
         }
-        return refreshToken;
+
+        RefreshToken refreshToken = resultado.get();
+
+        if (refreshToken.isRevogado()) {
+            return ResultadoRotacaoRefreshToken.reutilizado(refreshToken);
+        }
+
+        if (refreshToken.estaExpirado(Instant.now())) {
+            return ResultadoRotacaoRefreshToken.invalido();
+        }
+
+        return ResultadoRotacaoRefreshToken.valido(refreshToken);
     }
 
     @Transactional
     public Long revogar(String token) {
         RefreshToken refreshToken = refreshTokenRepository.findByTokenForUpdate(token)
                 .orElseThrow(CredenciaisInvalidasException::new);
+
         refreshToken.revogar();
         refreshTokenRepository.save(refreshToken);
+
         return refreshToken.getUsuario() == null ? null : refreshToken.getUsuario().getId();
     }
 

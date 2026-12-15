@@ -83,33 +83,58 @@ public class AuthService {
         return new TokenResponse(token, refreshToken);
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = CredenciaisInvalidasException.class)
     public TokenResponse renovar(RefreshTokenRequest request) {
         if (request == null || request.refreshToken() == null || request.refreshToken().isBlank()) {
             auditoriaAutenticacaoService.registrar(EventoAutenticacao.RENOVACAO_FALHA, null);
             throw new CredenciaisInvalidasException();
         }
-        RefreshToken refreshToken;
-        try {
-            refreshToken = refreshTokenService.obterValidoParaRotacao(request.refreshToken());
-        } catch (CredenciaisInvalidasException ex) {
+
+        ResultadoRotacaoRefreshToken resultado =
+                refreshTokenService.obterResultadoParaRotacao(request.refreshToken());
+
+        if (resultado.status() == ResultadoRotacaoRefreshToken.Status.INVALIDO) {
             auditoriaAutenticacaoService.registrar(EventoAutenticacao.RENOVACAO_FALHA, null);
-            throw ex;
+            throw new CredenciaisInvalidasException();
         }
+
+        if (resultado.status() == ResultadoRotacaoRefreshToken.Status.REUTILIZADO) {
+            Usuario usuario = resultado.refreshToken().getUsuario();
+            Long usuarioId = usuario == null ? null : usuario.getId();
+
+            refreshTokenService.revogarTodosDoUsuario(usuarioId);
+
+            auditoriaAutenticacaoService.registrar(
+                    EventoAutenticacao.REFRESH_TOKEN_REUTILIZADO, usuarioId);
+
+            throw new CredenciaisInvalidasException();
+        }
+
+        RefreshToken refreshToken = resultado.refreshToken();
         Usuario usuario = refreshToken.getUsuario();
+
         if (usuario == null || !usuario.isAtivo()) {
             refreshToken.revogar();
+
             if (usuario != null && usuario.getId() != null) {
                 refreshTokenService.revogarTodosDoUsuario(usuario.getId());
             }
+
             auditoriaAutenticacaoService.registrar(
-                    EventoAutenticacao.RENOVACAO_FALHA, usuario == null ? null : usuario.getId());
+                    EventoAutenticacao.RENOVACAO_FALHA,
+                    usuario == null ? null : usuario.getId());
+
             throw new CredenciaisInvalidasException();
         }
+
         refreshToken.revogar();
+
         String token = jwtService.gerarToken(usuario);
         String novoRefreshToken = refreshTokenService.emitir(usuario);
-        auditoriaAutenticacaoService.registrar(EventoAutenticacao.RENOVACAO_SUCESSO, usuario.getId());
+
+        auditoriaAutenticacaoService.registrar(
+                EventoAutenticacao.RENOVACAO_SUCESSO, usuario.getId());
+
         return new TokenResponse(token, novoRefreshToken);
     }
 
