@@ -13,9 +13,14 @@ import {
 import { usuarioService, type UsuarioGestao } from './usuarioService';
 import { TODAS_ROLES, formatarNomeRole } from '../../shared/roleLabels';
 import { extractErrorMessage } from '../../shared/errorHelper';
+import { Paginacao } from '../../shared/Paginacao';
 
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<UsuarioGestao[]>([]);
+  const [paginaAtual, setPaginaAtual] = useState(1);
+  const [tamanhoPagina, setTamanhoPagina] = useState(10);
+  const [totalUsuarios, setTotalUsuarios] = useState(0);
+  const [totalPaginas, setTotalPaginas] = useState(1);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
@@ -30,8 +35,10 @@ export default function UsuariosPage() {
     setCarregando(true);
     setErro(null);
     try {
-      const lista = await usuarioService.listar();
-      setUsuarios(lista);
+      const pagina = await usuarioService.listarPaginado(paginaAtual, tamanhoPagina);
+      setUsuarios(pagina.itens);
+      setTotalUsuarios(pagina.total);
+      setTotalPaginas(pagina.totalPaginas);
     } catch (err) {
       setErro(
         extractErrorMessage(
@@ -42,7 +49,7 @@ export default function UsuariosPage() {
     } finally {
       setCarregando(false);
     }
-  }, []);
+  }, [paginaAtual, tamanhoPagina]);
 
   useEffect(() => {
     void carregarUsuarios();
@@ -342,6 +349,22 @@ export default function UsuariosPage() {
               </tbody>
             </table>
           </div>
+
+          <Paginacao
+            paginaAtual={paginaAtual}
+            totalPaginas={totalPaginas}
+            totalItens={totalUsuarios}
+            itensNaPagina={usuarios.length}
+            tamanhoPagina={tamanhoPagina}
+            rotuloSingular="usuário"
+            rotuloPlural="usuários"
+            ariaLabel="Paginação de usuários"
+            onMudarPagina={setPaginaAtual}
+            onMudarTamanho={(novoTamanho) => {
+              setTamanhoPagina(novoTamanho);
+              setPaginaAtual(1);
+            }}
+          />
         </section>
       )}
     </div>

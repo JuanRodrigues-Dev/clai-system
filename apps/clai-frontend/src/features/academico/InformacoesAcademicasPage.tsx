@@ -4,6 +4,7 @@ import { BookOpen, GraduationCap, LoaderCircle, Plus } from 'lucide-react'
 import { extrairMensagemErro } from '../../api/http'
 import { Mensagem } from '../../shared/feedback/Mensagem'
 import { useToast } from '../../shared/feedback/useToast'
+import { Paginacao } from '../../shared/Paginacao'
 import type { Curso, Disciplina, NivelCurso } from '../../types/academico'
 import {
   alterarStatusCurso,
@@ -15,7 +16,8 @@ import {
   CursoDuplicadoError,
   DisciplinaDuplicadaError,
   listarCursos,
-  listarDisciplinas,
+  listarCursosPaginado,
+  listarDisciplinasPaginado,
 } from './academicoService'
 
 const OPCOES_NIVEL: { valor: NivelCurso; rotulo: string }[] = [
@@ -33,6 +35,11 @@ export default function InformacoesAcademicasPage() {
 
   // Estado de Cursos
   const [cursos, setCursos] = useState<Curso[]>([])
+  const [cursosParaSelect, setCursosParaSelect] = useState<Curso[]>([])
+  const [paginaCursos, setPaginaCursos] = useState(1)
+  const [tamanhoCursos, setTamanhoCursos] = useState(10)
+  const [totalCursos, setTotalCursos] = useState(0)
+  const [totalPaginasCursos, setTotalPaginasCursos] = useState(1)
   const [carregandoCursos, setCarregandoCursos] = useState(true)
   const [erroListaCursos, setErroListaCursos] = useState('')
 
@@ -44,6 +51,10 @@ export default function InformacoesAcademicasPage() {
 
   // Estado de Disciplinas
   const [disciplinas, setDisciplinas] = useState<Disciplina[]>([])
+  const [paginaDisciplinas, setPaginaDisciplinas] = useState(1)
+  const [tamanhoDisciplinas, setTamanhoDisciplinas] = useState(10)
+  const [totalDisciplinas, setTotalDisciplinas] = useState(0)
+  const [totalPaginasDisciplinas, setTotalPaginasDisciplinas] = useState(1)
   const [carregandoDisciplinas, setCarregandoDisciplinas] = useState(true)
   const [erroListaDisciplinas, setErroListaDisciplinas] = useState('')
   const [filtroCursoDisciplina, setFiltroCursoDisciplina] = useState('')
@@ -57,51 +68,71 @@ export default function InformacoesAcademicasPage() {
   const [erroFormDisciplina, setErroFormDisciplina] = useState('')
   const [salvandoDisciplina, setSalvandoDisciplina] = useState(false)
 
+  const carregarCursosParaSelect = useCallback(async () => {
+    try {
+      const lista = await listarCursos(false)
+      setCursosParaSelect(lista)
+    } catch {
+      setCursosParaSelect([])
+    }
+  }, [])
+
   const carregarCursos = useCallback(async () => {
     setCarregandoCursos(true)
     setErroListaCursos('')
     try {
-      const lista = await listarCursos(false)
-      setCursos(lista)
+      const pagina = await listarCursosPaginado(paginaCursos, tamanhoCursos)
+      setCursos(pagina.itens)
+      setTotalCursos(pagina.total)
+      setTotalPaginasCursos(pagina.totalPaginas)
     } catch {
       setErroListaCursos('Não foi possível carregar os cursos cadastrados.')
     } finally {
       setCarregandoCursos(false)
     }
-  }, [])
+  }, [paginaCursos, tamanhoCursos])
 
   const carregarDisciplinas = useCallback(async () => {
     setCarregandoDisciplinas(true)
     setErroListaDisciplinas('')
     try {
-      const lista = await listarDisciplinas()
-      setDisciplinas(lista)
+      const pagina = await listarDisciplinasPaginado(paginaDisciplinas, tamanhoDisciplinas, {
+        cursoId: filtroCursoDisciplina || undefined,
+      })
+      setDisciplinas(pagina.itens)
+      setTotalDisciplinas(pagina.total)
+      setTotalPaginasDisciplinas(pagina.totalPaginas)
     } catch {
       setErroListaDisciplinas('Não foi possível carregar as disciplinas cadastradas.')
     } finally {
       setCarregandoDisciplinas(false)
     }
-  }, [])
+  }, [paginaDisciplinas, tamanhoDisciplinas, filtroCursoDisciplina])
 
   useEffect(() => {
-    carregarCursos()
-    carregarDisciplinas()
-  }, [carregarCursos, carregarDisciplinas])
+    void carregarCursosParaSelect()
+  }, [carregarCursosParaSelect])
 
-  const cursosAtivos = useMemo(() => cursos.filter((c) => c.ativo !== false), [cursos])
+  useEffect(() => {
+    void carregarCursos()
+  }, [carregarCursos])
+
+  useEffect(() => {
+    void carregarDisciplinas()
+  }, [carregarDisciplinas])
+
+  const cursosAtivos = useMemo(
+    () => cursosParaSelect.filter((c) => c.ativo !== false),
+    [cursosParaSelect],
+  )
 
   const mapaNomesCursos = useMemo(() => {
     const mapa = new Map<string, string>()
-    for (const c of cursos) {
+    for (const c of cursosParaSelect) {
       mapa.set(String(c.id), c.nome)
     }
     return mapa
-  }, [cursos])
-
-  const disciplinasFiltradas = useMemo(() => {
-    if (!filtroCursoDisciplina) return disciplinas
-    return disciplinas.filter((d) => String(d.cursoId) === filtroCursoDisciplina)
-  }, [disciplinas, filtroCursoDisciplina])
+  }, [cursosParaSelect])
 
   // Handlers de Curso
   function iniciarEdicaoCurso(curso: Curso) {
@@ -137,7 +168,7 @@ export default function InformacoesAcademicasPage() {
         mostrarSucesso('Curso cadastrado com sucesso.')
       }
       cancelarEdicaoCurso()
-      await carregarCursos()
+      await Promise.all([carregarCursos(), carregarCursosParaSelect()])
     } catch (error) {
       if (error instanceof CursoDuplicadoError) {
         setErroFormCurso('Já existe um curso cadastrado com este nome.')
@@ -157,7 +188,7 @@ export default function InformacoesAcademicasPage() {
     try {
       await alterarStatusCurso(curso.id, novoStatus)
       mostrarSucesso(`Curso ${novoStatus ? 'reativado' : 'inativado'} com sucesso.`)
-      await carregarCursos()
+      await Promise.all([carregarCursos(), carregarCursosParaSelect()])
     } catch (error) {
       setErroListaCursos(extrairMensagemErro(error, `Não foi possível ${acao} o curso.`))
     }
@@ -276,7 +307,7 @@ export default function InformacoesAcademicasPage() {
             </div>
           </div>
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-            {cursos.length} {cursos.length === 1 ? 'curso' : 'cursos'}
+            {totalCursos} {totalCursos === 1 ? 'curso' : 'cursos'}
           </span>
         </div>
 
@@ -435,6 +466,22 @@ export default function InformacoesAcademicasPage() {
                   ))}
                 </tbody>
               </table>
+
+              <Paginacao
+                paginaAtual={paginaCursos}
+                totalPaginas={totalPaginasCursos}
+                totalItens={totalCursos}
+                itensNaPagina={cursos.length}
+                tamanhoPagina={tamanhoCursos}
+                rotuloSingular="curso"
+                rotuloPlural="cursos"
+                ariaLabel="Paginação de cursos"
+                onMudarPagina={setPaginaCursos}
+                onMudarTamanho={(novoTamanho) => {
+                  setTamanhoCursos(novoTamanho)
+                  setPaginaCursos(1)
+                }}
+              />
             </div>
           )}
         </div>
@@ -461,11 +508,14 @@ export default function InformacoesAcademicasPage() {
             <select
               aria-label="Filtrar disciplinas por curso"
               value={filtroCursoDisciplina}
-              onChange={(e) => setFiltroCursoDisciplina(e.target.value)}
+              onChange={(e) => {
+                setFiltroCursoDisciplina(e.target.value)
+                setPaginaDisciplinas(1)
+              }}
               className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/30"
             >
               <option value="">Todos os cursos</option>
-              {cursos.map((curso) => (
+              {cursosParaSelect.map((curso) => (
                 <option key={curso.id} value={String(curso.id)}>
                   {curso.nome}
                 </option>
@@ -473,8 +523,8 @@ export default function InformacoesAcademicasPage() {
             </select>
 
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-              {disciplinasFiltradas.length}{' '}
-              {disciplinasFiltradas.length === 1 ? 'disciplina' : 'disciplinas'}
+              {totalDisciplinas}{' '}
+              {totalDisciplinas === 1 ? 'disciplina' : 'disciplinas'}
             </span>
           </div>
         </div>
@@ -624,13 +674,13 @@ export default function InformacoesAcademicasPage() {
             </div>
           )}
 
-          {!carregandoDisciplinas && !erroListaDisciplinas && disciplinasFiltradas.length === 0 && (
+          {!carregandoDisciplinas && !erroListaDisciplinas && disciplinas.length === 0 && (
             <p className="py-8 text-center text-sm text-slate-500">
               Nenhuma disciplina encontrada. Utilize o formulário acima para cadastrar.
             </p>
           )}
 
-          {!carregandoDisciplinas && !erroListaDisciplinas && disciplinasFiltradas.length > 0 && (
+          {!carregandoDisciplinas && !erroListaDisciplinas && disciplinas.length > 0 && (
             <div className="overflow-x-auto rounded-lg border border-slate-200">
               <table className="w-full min-w-[44rem] text-left text-sm">
                 <caption className="sr-only">Lista de disciplinas</caption>
@@ -645,7 +695,7 @@ export default function InformacoesAcademicasPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {disciplinasFiltradas.map((disciplina) => {
+                  {disciplinas.map((disciplina) => {
                     const nomeDoCurso =
                       disciplina.cursoNome ??
                       mapaNomesCursos.get(String(disciplina.cursoId)) ??
@@ -697,6 +747,22 @@ export default function InformacoesAcademicasPage() {
                   })}
                 </tbody>
               </table>
+
+              <Paginacao
+                paginaAtual={paginaDisciplinas}
+                totalPaginas={totalPaginasDisciplinas}
+                totalItens={totalDisciplinas}
+                itensNaPagina={disciplinas.length}
+                tamanhoPagina={tamanhoDisciplinas}
+                rotuloSingular="disciplina"
+                rotuloPlural="disciplinas"
+                ariaLabel="Paginação de disciplinas"
+                onMudarPagina={setPaginaDisciplinas}
+                onMudarTamanho={(novoTamanho) => {
+                  setTamanhoDisciplinas(novoTamanho)
+                  setPaginaDisciplinas(1)
+                }}
+              />
             </div>
           )}
         </div>

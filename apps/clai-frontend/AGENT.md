@@ -71,6 +71,7 @@ src/
 │   └── inicio/                 # InicioPage, dashboardService
 ├── shared/
 │   ├── Layout.tsx              # sidebar + cabeçalho com título da página + <Outlet />
+│   ├── Paginacao.tsx           # barra acessível e reutilizável de paginação de tabelas
 │   └── feedback/               # Mensagem, ToastProvider, toastContext, useToast
 ├── types/                      # academico.ts, auditoria.ts, auth.ts, documentos.ts, estudante.ts, etc.
 ├── App.tsx                     # rotas SPA
@@ -207,6 +208,7 @@ Concluído (entregue no código):
   interceptor e revogação no logout, com suíte Vitest (`src/api/http.test.ts`).
 - Sprint 2 (issues #113, #114, #120, #121, #123, #125): Meu Perfil (`/auth/me`), Informações Acadêmicas (Cursos e Disciplinas), Estudo de Caso, Acompanhamento Contínuo e Atendimentos Pontuais, além de edição/inativação de estudantes.
 - Sprint 3 (issues #172, #173, #174, #175, #176, #187): Central de Prontuários (`/prontuarios`), Plano de Ação Institucional, PEI e Gerenciador de PEAs por Disciplina, Relatório RAI Docente, Painel de Trilha de Auditoria LGPD (`/auditoria`) e Painel Gerencial com Alertas de Evasão (`InicioPage`).
+- Issue #250: componente compartilhado `Paginacao.tsx` integrado às tabelas de Cursos e Disciplinas (`InformacoesAcademicasPage`), Alertas Preventivos de Risco de Evasão (`InicioPage`) e Gestão de Usuários (`UsuariosPage`).
 
 Próximos passos (pós-MVP):
 
