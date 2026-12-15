@@ -14,19 +14,25 @@ import br.edu.ifpb.clai.service.exception.RecursoNaoEncontradoException;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -58,13 +64,36 @@ class CursoControllerTest {
     @WithMockUser
     void deveListarCursosAtivosComSucesso() throws Exception {
         CursoResponse curso = cursoResponse();
-        when(cursoService.listarAtivos()).thenReturn(List.of(curso));
+        when(cursoService.listar(eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(curso), PageRequest.of(0, 20), 1));
 
         mockMvc.perform(get("/cursos")
                         .header("X-API-Version", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].nome").value("Análise e Desenvolvimento de Sistemas"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].nome").value("Análise e Desenvolvimento de Sistemas"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    @WithMockUser
+    void deveEncaminharFiltrosEPaginacaoNaListagemDeCursos() throws Exception {
+        when(cursoService.listar(eq("Sistemas"), eq(true), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(cursoResponse()), PageRequest.of(1, 5), 6));
+
+        mockMvc.perform(get("/cursos")
+                        .header("X-API-Version", "1")
+                        .param("busca", "Sistemas")
+                        .param("ativo", "true")
+                        .param("page", "1")
+                        .param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(6));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(cursoService).listar(eq("Sistemas"), eq(true), captor.capture());
+        assertEquals(1, captor.getValue().getPageNumber());
+        assertEquals(5, captor.getValue().getPageSize());
     }
 
     @Test

@@ -4,6 +4,7 @@ package br.edu.ifpb.clai.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -77,6 +82,20 @@ class CursoServiceTest {
             "Análise e Desenvolvimento de Sistemas",
             response.get(0).nome()
         );
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void deveListarCursosPaginadosComFiltros() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(cursoRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(curso()), pageable, 1));
+
+        var pagina = cursoService.listar("Análise", true, pageable);
+
+        assertEquals(1, pagina.getTotalElements());
+        assertEquals("Análise e Desenvolvimento de Sistemas", pagina.getContent().get(0).nome());
+        verify(cursoRepository).findAll(any(Specification.class), eq(pageable));
     }
 
     @Test

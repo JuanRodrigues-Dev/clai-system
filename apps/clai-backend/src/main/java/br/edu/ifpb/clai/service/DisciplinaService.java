@@ -10,7 +10,13 @@ import br.edu.ifpb.clai.repository.CursoRepository;
 import br.edu.ifpb.clai.repository.DisciplinaRepository;
 import br.edu.ifpb.clai.service.exception.ConflitoDeDadosException;
 import br.edu.ifpb.clai.service.exception.RecursoNaoEncontradoException;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -59,6 +65,27 @@ public class DisciplinaService {
     }
 
     @Transactional(readOnly = true)
+    public Page<DisciplinaResponse> listar(String busca, Long cursoId, Boolean ativo, Pageable pageable) {
+        Specification<Disciplina> specification = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (ativo != null) {
+                predicates.add(criteriaBuilder.equal(root.get("ativo"), ativo));
+            }
+            if (cursoId != null) {
+                predicates.add(criteriaBuilder.equal(root.get("curso").get("id"), cursoId));
+            }
+            if (busca != null && !busca.isBlank()) {
+                String termo = busca.trim().toLowerCase(Locale.ROOT);
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("nome")), "%" + termo + "%"),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("codigo")), "%" + termo + "%")));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+        return disciplinaRepository.findAll(specification, pageable).map(DisciplinaResponse::fromEntity);
+    }
+
+    @Transactional(readOnly = true)
     public List<DisciplinaResponse> listarPorCurso(Long cursoId) {
         buscarCursoAtivo(cursoId);
 
@@ -66,6 +93,14 @@ public class DisciplinaService {
             .stream()
             .map(DisciplinaResponse::fromEntity)
             .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<DisciplinaResponse> listarPorCurso(Long cursoId, Pageable pageable) {
+        buscarCursoAtivo(cursoId);
+
+        return disciplinaRepository.findByCursoIdAndAtivoTrue(cursoId, pageable)
+            .map(DisciplinaResponse::fromEntity);
     }
 
     @Transactional(readOnly = true)

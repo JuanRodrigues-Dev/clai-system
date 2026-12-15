@@ -6,7 +6,10 @@ import br.edu.ifpb.clai.model.dto.DisciplinaUpdateStatusRequest;
 import br.edu.ifpb.clai.service.DisciplinaService;
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -45,8 +49,12 @@ public class DisciplinaController {
     }
 
     @GetMapping
-    public ResponseEntity<List<DisciplinaResponse>> listar() {
-        return ResponseEntity.ok(disciplinaService.listarAtivas());
+    public ResponseEntity<Page<DisciplinaResponse>> listar(
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) Long cursoId,
+            @RequestParam(required = false) Boolean ativo,
+            @PageableDefault(size = 20, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(disciplinaService.listar(busca, cursoId, ativo, pageable));
     }
 
     @GetMapping("/{id}")
@@ -57,11 +65,12 @@ public class DisciplinaController {
     }
 
     @GetMapping("/curso/{cursoId}")
-    public ResponseEntity<List<DisciplinaResponse>> listarPorCurso(
-            @PathVariable Long cursoId) {
+    public ResponseEntity<Page<DisciplinaResponse>> listarPorCurso(
+            @PathVariable Long cursoId,
+            @PageableDefault(size = 20, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
 
         return ResponseEntity.ok(
-            disciplinaService.listarPorCurso(cursoId)
+            disciplinaService.listarPorCurso(cursoId, pageable)
         );
     }
 

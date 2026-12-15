@@ -12,12 +12,16 @@ import br.edu.ifpb.clai.model.dto.UsuarioGestaoResponse;
 import br.edu.ifpb.clai.repository.RoleRepository;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
 import br.edu.ifpb.clai.service.exception.RegraDeNegocioException;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 @ExtendWith(MockitoExtension.class)
@@ -71,5 +75,32 @@ class UsuarioServiceTest {
         assertThatThrownBy(() -> usuarioService.alterarStatus(1L, false, "admin@ifpb.edu.br"))
                 .isInstanceOf(RegraDeNegocioException.class);
         verify(refreshTokenService, never()).revogarTodosDoUsuario(any());
+    }
+
+    @Test
+    void deveListarUsuariosPaginadosSemFiltro() {
+        Pageable pageable = PageRequest.of(0, 20);
+        Usuario docente = new Usuario("docente@ifpb.edu.br", "hash");
+        when(usuarioRepository.findAll(pageable))
+                .thenReturn(new PageImpl<>(List.of(docente), pageable, 1));
+
+        var pagina = usuarioService.listarPaginado(null, pageable);
+
+        assertThat(pagina.getTotalElements()).isEqualTo(1);
+        assertThat(pagina.getContent().get(0).email()).isEqualTo("docente@ifpb.edu.br");
+        verify(usuarioRepository).findAll(pageable);
+    }
+
+    @Test
+    void deveFiltrarUsuariosPorEmailPaginado() {
+        Pageable pageable = PageRequest.of(0, 20);
+        Usuario docente = new Usuario("docente@ifpb.edu.br", "hash");
+        when(usuarioRepository.findByEmailContainingIgnoreCase("docente", pageable))
+                .thenReturn(new PageImpl<>(List.of(docente), pageable, 1));
+
+        var pagina = usuarioService.listarPaginado("docente", pageable);
+
+        assertThat(pagina.getTotalElements()).isEqualTo(1);
+        verify(usuarioRepository).findByEmailContainingIgnoreCase("docente", pageable);
     }
 }

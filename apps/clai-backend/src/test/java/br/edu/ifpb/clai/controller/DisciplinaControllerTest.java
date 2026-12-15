@@ -14,19 +14,25 @@ import br.edu.ifpb.clai.service.exception.RecursoNaoEncontradoException;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -57,14 +63,37 @@ class DisciplinaControllerTest {
     @Test
     @WithMockUser
     void deveListarDisciplinasAtivasComSucesso() throws Exception {
-        when(disciplinaService.listarAtivas())
-                .thenReturn(List.of(disciplinaResponse()));
+        when(disciplinaService.listar(eq(null), eq(null), eq(null), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(disciplinaResponse()), PageRequest.of(0, 20), 1));
 
         mockMvc.perform(get("/disciplinas")
                         .header("X-API-Version", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1))
-                .andExpect(jsonPath("$[0].nome").value("Programação"));
+                .andExpect(jsonPath("$.content[0].id").value(1))
+                .andExpect(jsonPath("$.content[0].nome").value("Programação"))
+                .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    @WithMockUser
+    void deveEncaminharFiltrosEPaginacaoNaListagemDeDisciplinas() throws Exception {
+        when(disciplinaService.listar(eq("PRG"), eq(1L), eq(true), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(disciplinaResponse()), PageRequest.of(1, 5), 6));
+
+        mockMvc.perform(get("/disciplinas")
+                        .header("X-API-Version", "1")
+                        .param("busca", "PRG")
+                        .param("cursoId", "1")
+                        .param("ativo", "true")
+                        .param("page", "1")
+                        .param("size", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(6));
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(disciplinaService).listar(eq("PRG"), eq(1L), eq(true), captor.capture());
+        assertEquals(1, captor.getValue().getPageNumber());
+        assertEquals(5, captor.getValue().getPageSize());
     }
 
     @Test
@@ -119,13 +148,14 @@ class DisciplinaControllerTest {
     @Test
     @WithMockUser
     void deveListarDisciplinasPorCursoComSucesso() throws Exception {
-        when(disciplinaService.listarPorCurso(1L))
-                .thenReturn(List.of(disciplinaResponse()));
+        when(disciplinaService.listarPorCurso(eq(1L), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(disciplinaResponse()), PageRequest.of(0, 20), 1));
 
         mockMvc.perform(get("/disciplinas/curso/1")
                         .header("X-API-Version", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].cursoId").value(1));
+                .andExpect(jsonPath("$.content[0].cursoId").value(1))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package br.edu.ifpb.clai.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class DashboardServiceTest {
@@ -86,5 +88,37 @@ class DashboardServiceTest {
         verify(atendimentoRepository)
                 .countByDataAtendimentoBetween(primeiroDiaMes, hoje);
         verify(atendimentoRepository).count();
+    }
+
+    @Test
+    void devePaginarAlertasDeEvasao() {
+        LocalDate hoje = LocalDate.now();
+        var a1 = alertaProjection("2024001", "Ana", hoje.minusDays(60));
+        var a2 = alertaProjection("2024002", "Bruno", hoje.minusDays(45));
+        var a3 = alertaProjection("2024003", "Carla", hoje.minusDays(30));
+
+        when(acompanhamentoRepository.buscarDadosParaAlertas(List.of(
+                StatusAcompanhamento.EM_ANDAMENTO,
+                StatusAcompanhamento.PAUSADO
+        ))).thenReturn(List.of(a3, a1, a2));
+
+        var pagina = dashboardService.listarAlertas(PageRequest.of(1, 2));
+
+        assertEquals(3L, pagina.getTotalElements());
+        assertEquals(2, pagina.getTotalPages());
+        assertEquals(1, pagina.getContent().size());
+        assertEquals("2024003", pagina.getContent().get(0).matriculaAluno());
+    }
+
+    private static AcompanhamentoRepository.AlertaEvasaoProjection alertaProjection(
+            String matricula, String nome, LocalDate ultimoAtendimento) {
+        var projection = mock(AcompanhamentoRepository.AlertaEvasaoProjection.class);
+        when(projection.getMatriculaAluno()).thenReturn(matricula);
+        when(projection.getNomeAluno()).thenReturn(nome);
+        when(projection.getCurso()).thenReturn("ADS");
+        when(projection.getFrequenciaMonitoramento()).thenReturn("Quinzenal");
+        when(projection.getStatusAcompanhamento()).thenReturn(StatusAcompanhamento.EM_ANDAMENTO);
+        when(projection.getDataUltimoAtendimento()).thenReturn(ultimoAtendimento);
+        return projection;
     }
 }
