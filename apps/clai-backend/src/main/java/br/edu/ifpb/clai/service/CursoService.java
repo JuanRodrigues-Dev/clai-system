@@ -9,7 +9,13 @@ import br.edu.ifpb.clai.model.dto.CursoUpdateStatusRequest;
 import br.edu.ifpb.clai.repository.CursoRepository;
 import br.edu.ifpb.clai.service.exception.ConflitoDeDadosException;
 import br.edu.ifpb.clai.service.exception.RecursoNaoEncontradoException;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,6 +51,24 @@ public class CursoService {
             .stream()
             .map(CursoResponse::fromEntity)
             .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<CursoResponse> listar(String busca, Boolean ativo, Pageable pageable) {
+        Specification<Curso> specification = (root, query, criteriaBuilder) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (ativo != null) {
+                predicates.add(criteriaBuilder.equal(root.get("ativo"), ativo));
+            }
+            if (busca != null && !busca.isBlank()) {
+                String termo = busca.trim().toLowerCase(Locale.ROOT);
+                predicates.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("nome")), "%" + termo + "%"),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.get("nivel")), "%" + termo + "%")));
+            }
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
+        };
+        return cursoRepository.findAll(specification, pageable).map(CursoResponse::fromEntity);
     }
 
     @Transactional(readOnly = true)

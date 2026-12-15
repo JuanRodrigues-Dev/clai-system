@@ -12,6 +12,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -65,6 +68,14 @@ public class DashboardService {
                 totalAtendimentosRealizados,
                 alertas
         );
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AlertaEvasaoResponse> listarAlertas(Pageable pageable) {
+        List<AlertaEvasaoResponse> alertas = buscarAlertas(LocalDate.now());
+        int inicio = (int) Math.min(pageable.getOffset(), alertas.size());
+        int fim = Math.min(inicio + pageable.getPageSize(), alertas.size());
+        return new PageImpl<>(alertas.subList(inicio, fim), pageable, alertas.size());
     }
 
     private long contarAcompanhamentos(StatusAcompanhamento status) {

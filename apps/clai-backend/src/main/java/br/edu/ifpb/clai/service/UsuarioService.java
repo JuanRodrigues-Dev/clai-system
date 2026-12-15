@@ -13,6 +13,8 @@ import br.edu.ifpb.clai.service.exception.RegraDeNegocioException;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +44,15 @@ public class UsuarioService {
         return usuarioRepository.findAllByOrderByEmailAsc().stream()
                 .map(UsuarioGestaoResponse::fromEntity)
                 .toList();
+    }
+
+    @Auditar(recurso = "USUARIO", acao = "LEITURA")
+    @Transactional(readOnly = true)
+    public Page<UsuarioGestaoResponse> listarPaginado(String busca, Pageable pageable) {
+        Page<Usuario> pagina = (busca != null && !busca.isBlank())
+                ? usuarioRepository.findByEmailContainingIgnoreCase(busca.trim(), pageable)
+                : usuarioRepository.findAll(pageable);
+        return pagina.map(UsuarioGestaoResponse::fromEntity);
     }
 
     @Auditar(recurso = "USUARIO", acao = "CRIACAO")

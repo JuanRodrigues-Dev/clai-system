@@ -3,6 +3,8 @@ package br.edu.ifpb.clai.repository;
 import br.edu.ifpb.clai.model.Usuario;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -17,6 +19,13 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     @EntityGraph(attributePaths = "roles")
     List<Usuario> findAllByOrderByEmailAsc();
+
+    @Override
+    @EntityGraph(attributePaths = "roles")
+    Page<Usuario> findAll(Pageable pageable);
+
+    @EntityGraph(attributePaths = "roles")
+    Page<Usuario> findByEmailContainingIgnoreCase(String email, Pageable pageable);
 
     @Query(
             value = """

@@ -4,6 +4,7 @@ package br.edu.ifpb.clai.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -98,6 +103,20 @@ class DisciplinaServiceTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void deveListarDisciplinasPaginadasComFiltros() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(disciplinaRepository.findAll(any(Specification.class), eq(pageable)))
+                .thenReturn(new PageImpl<>(List.of(disciplina()), pageable, 1));
+
+        var pagina = disciplinaService.listar("PRG", 1L, true, pageable);
+
+        assertEquals(1, pagina.getTotalElements());
+        assertEquals("Programação", pagina.getContent().get(0).nome());
+        verify(disciplinaRepository).findAll(any(Specification.class), eq(pageable));
+    }
+
+    @Test
     void deveListarDisciplinasPorCurso() {
         when(cursoRepository.findByIdAndAtivoTrue(1L))
                 .thenReturn(Optional.of(curso()));
@@ -108,6 +127,20 @@ class DisciplinaServiceTest {
 
         assertEquals(1, response.size());
         assertEquals(1L, response.get(0).cursoId());
+    }
+
+    @Test
+    void deveListarDisciplinasPorCursoPaginadas() {
+        Pageable pageable = PageRequest.of(0, 20);
+        when(cursoRepository.findByIdAndAtivoTrue(1L))
+                .thenReturn(Optional.of(curso()));
+        when(disciplinaRepository.findByCursoIdAndAtivoTrue(1L, pageable))
+                .thenReturn(new PageImpl<>(List.of(disciplina()), pageable, 1));
+
+        var pagina = disciplinaService.listarPorCurso(1L, pageable);
+
+        assertEquals(1, pagina.getTotalElements());
+        assertEquals(1L, pagina.getContent().get(0).cursoId());
     }
 
     @Test

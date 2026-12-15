@@ -7,7 +7,10 @@ import br.edu.ifpb.clai.model.dto.CursoUpdateStatusRequest;
 import br.edu.ifpb.clai.service.CursoService;
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -46,8 +50,11 @@ public class CursoController {
     }
 
     @GetMapping
-    public ResponseEntity<List<CursoResponse>> listar() {
-        return ResponseEntity.ok(cursoService.listarAtivos());
+    public ResponseEntity<Page<CursoResponse>> listar(
+            @RequestParam(required = false) String busca,
+            @RequestParam(required = false) Boolean ativo,
+            @PageableDefault(size = 20, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(cursoService.listar(busca, ativo, pageable));
     }
 
     @GetMapping("/{id}")

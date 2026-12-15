@@ -2,6 +2,9 @@ package br.edu.ifpb.clai.controller;
 
 import br.edu.ifpb.clai.model.dto.DashboardMetricasResponse;
 import br.edu.ifpb.clai.service.DashboardService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,5 +24,11 @@ public class DashboardController {
     public ResponseEntity<DashboardMetricasResponse> buscarMetricas() {
         DashboardMetricasResponse response = dashboardService.buscarMetricas();
         return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/alertas")
+    public ResponseEntity<Page<DashboardMetricasResponse.AlertaEvasaoResponse>> listarAlertas(
+            @PageableDefault(size = 10) Pageable pageable) {
+        return ResponseEntity.ok(dashboardService.listarAlertas(pageable));
     }
 }

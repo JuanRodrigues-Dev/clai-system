@@ -24,6 +24,7 @@ br.edu.ifpb.clai
 - A dependência segue `controller` → `service` → `repository`. Nunca na direção contrária.
 - O `controller` não retorna entidades; use DTOs.
 - Nomes: `<Entidade>Controller`, `<Entidade>Service`, `<Entidade>Repository`.
+- Listagens paginadas usam `Pageable` e retornam `Page<T>` (padrão `size = 20`, e `size = 10` em `/alunos` e `/dashboard/alertas`), nos endpoints `/alunos`, `/cursos`, `/disciplinas`, `/usuarios`, `/dashboard/alertas` e `/auditoria`.
 
 ## Banco de dados
 
