@@ -1,4 +1,14 @@
 import { http } from '../../api/http';
+import type { Pagina } from '../../types/estudante';
+
+interface PaginaApi<T> {
+  content: T[];
+  totalElements?: number;
+  totalPages?: number;
+  number?: number;
+  size?: number;
+  page?: { totalElements: number; totalPages: number; number: number; size: number };
+}
 
 export interface AlertaEvasaoItem {
   matriculaAluno: string;
@@ -98,5 +108,37 @@ export const dashboardService = {
   async obterMetricas(): Promise<DashboardMetricas> {
     const response = await http.get<RawDashboardMetricas>('/dashboard/metricas');
     return normalizarMetricas(response.data ?? {});
+  },
+
+  async listarAlertasPaginado(pagina = 1, tamanho = 10): Promise<Pagina<AlertaEvasaoItem>> {
+    const response = await http.get<RawAlertaEvasao[] | PaginaApi<RawAlertaEvasao>>(
+      '/dashboard/alertas',
+      {
+        params: {
+          page: pagina - 1,
+          size: tamanho,
+        },
+      },
+    );
+    const dados = response.data;
+    if (Array.isArray(dados)) {
+      const itens = dados.map(normalizarAlerta);
+      return {
+        itens,
+        total: itens.length,
+        totalPaginas: 1,
+        pagina: 1,
+        tamanho: itens.length || tamanho,
+      };
+    }
+    const meta = dados.page ?? dados;
+    const itens = (dados.content ?? []).map(normalizarAlerta);
+    return {
+      itens,
+      total: meta.totalElements ?? itens.length,
+      totalPaginas: Math.max(1, meta.totalPages ?? 1),
+      pagina: (meta.number ?? pagina - 1) + 1,
+      tamanho: meta.size ?? tamanho,
+    };
   },
 };

@@ -15,9 +15,11 @@ import {
 } from 'lucide-react';
 import {
   dashboardService,
+  type AlertaEvasaoItem,
   type DashboardMetricas,
 } from './dashboardService';
 import { listarEstudantes } from '../estudantes/estudanteService';
+import { Paginacao } from '../../shared/Paginacao';
 
 const acoesRapidas = [
   {
@@ -60,6 +62,29 @@ export default function InicioPage() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
 
+  const [alertas, setAlertas] = useState<AlertaEvasaoItem[]>([]);
+  const [paginaAlertas, setPaginaAlertas] = useState(1);
+  const [tamanhoAlertas, setTamanhoAlertas] = useState(10);
+  const [totalAlertas, setTotalAlertas] = useState(0);
+  const [totalPaginasAlertas, setTotalPaginasAlertas] = useState(1);
+  const [carregandoAlertas, setCarregandoAlertas] = useState(true);
+
+  const carregarAlertas = useCallback(async () => {
+    setCarregandoAlertas(true);
+    try {
+      const pagina = await dashboardService.listarAlertasPaginado(paginaAlertas, tamanhoAlertas);
+      setAlertas(pagina.itens);
+      setTotalAlertas(pagina.total);
+      setTotalPaginasAlertas(pagina.totalPaginas);
+    } catch {
+      setAlertas([]);
+      setTotalAlertas(0);
+      setTotalPaginasAlertas(1);
+    } finally {
+      setCarregandoAlertas(false);
+    }
+  }, [paginaAlertas, tamanhoAlertas]);
+
   const carregarDashboard = useCallback(async () => {
     setCarregando(true);
     setErro(false);
@@ -91,7 +116,9 @@ export default function InicioPage() {
     void carregarDashboard();
   }, [carregarDashboard]);
 
-  const alertas = metricas?.alertasRiscoEvasao ?? [];
+  useEffect(() => {
+    void carregarAlertas();
+  }, [carregarAlertas]);
 
   return (
     <div className="space-y-8">
@@ -109,8 +136,11 @@ export default function InicioPage() {
 
         <button
           type="button"
-          disabled={carregando}
-          onClick={() => void carregarDashboard()}
+          disabled={carregando || carregandoAlertas}
+          onClick={() => {
+            void carregarDashboard();
+            void carregarAlertas();
+          }}
           className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 disabled:opacity-50"
         >
           <RefreshCw
@@ -241,14 +271,15 @@ export default function InicioPage() {
           </div>
         </div>
 
-        {carregando ? (
+        {carregandoAlertas ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-600">
             <LoaderCircle className="size-5 animate-spin text-blue-600" aria-hidden="true" />
             <span>Verificando frequência de atendimentos e sinais de risco…</span>
           </div>
         ) : alertas.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+          <div className="mt-4 overflow-hidden rounded-lg border border-slate-200">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600">
                   <th className="px-4 py-3">Estudante</th>
@@ -316,7 +347,24 @@ export default function InicioPage() {
                   );
                 })}
               </tbody>
-            </table>
+              </table>
+            </div>
+
+            <Paginacao
+              paginaAtual={paginaAlertas}
+              totalPaginas={totalPaginasAlertas}
+              totalItens={totalAlertas}
+              itensNaPagina={alertas.length}
+              tamanhoPagina={tamanhoAlertas}
+              rotuloSingular="alerta"
+              rotuloPlural="alertas"
+              ariaLabel="Paginação de alertas de evasão"
+              onMudarPagina={setPaginaAlertas}
+              onMudarTamanho={(novoTamanho) => {
+                setTamanhoAlertas(novoTamanho);
+                setPaginaAlertas(1);
+              }}
+            />
           </div>
         ) : (
           <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/50 px-5 py-6 text-center">
