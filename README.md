@@ -154,7 +154,7 @@ SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/claidb
 SPRING_DATASOURCE_USERNAME=claiapp
 SPRING_DATASOURCE_PASSWORD=clai123
 JWT_SECRET=super_secret_jwt_key_example_minimum_256_bits_length_here
-JWT_EXPIRATION_MINUTES=60
+JWT_EXPIRATION_MINUTES=15
 ADMIN_EMAIL=admin@ifpb.edu.br
 ADMIN_PASSWORD=sua_senha_local_aqui
 ```
