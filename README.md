@@ -155,9 +155,12 @@ SPRING_DATASOURCE_USERNAME=claiapp
 SPRING_DATASOURCE_PASSWORD=clai123
 JWT_SECRET=super_secret_jwt_key_example_minimum_256_bits_length_here
 JWT_EXPIRATION_MINUTES=15
+REFRESH_TOKEN_EXPIRATION_HOURS=168
 ADMIN_EMAIL=admin@ifpb.edu.br
 ADMIN_PASSWORD=sua_senha_local_aqui
 ```
+
+`REFRESH_TOKEN_EXPIRATION_HOURS` define a validade em horas dos refresh tokens emitidos a partir da configuração atual (padrão: 168 horas). Alterar esse valor afeta somente novas emissões; tokens já persistidos mantêm a data de expiração original.
 
 > O administrador inicial (`ROLE_ADMIN`) só é criado automaticamente na inicialização se `ADMIN_EMAIL` e `ADMIN_PASSWORD` estiverem preenchidos.
 

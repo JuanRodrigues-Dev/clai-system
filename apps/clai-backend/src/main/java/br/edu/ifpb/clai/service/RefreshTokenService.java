@@ -7,6 +7,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,13 +15,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class RefreshTokenService {
 
     private static final int TOKEN_BYTES = 32;
-    private static final long VALIDITY_DAYS = 7;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final RefreshTokenRepository refreshTokenRepository;
+    private final long expirationHours;
 
-    public RefreshTokenService(RefreshTokenRepository refreshTokenRepository) {
+    public RefreshTokenService(
+            RefreshTokenRepository refreshTokenRepository,
+            @Value("${clai.refresh-token.expiration-hours:168}") long expirationHours) {
+        if (expirationHours <= 0) {
+            throw new IllegalArgumentException("A expiração do refresh token deve ser positiva.");
+        }
         this.refreshTokenRepository = refreshTokenRepository;
+        this.expirationHours = expirationHours;
     }
 
     @Transactional
@@ -31,7 +38,7 @@ public class RefreshTokenService {
         refreshTokenRepository.save(new RefreshToken(
                 usuario,
                 token,
-                Instant.now().plus(VALIDITY_DAYS, ChronoUnit.DAYS)));
+                Instant.now().plus(expirationHours, ChronoUnit.HOURS)));
         return token;
     }
 

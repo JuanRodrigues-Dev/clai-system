@@ -47,7 +47,7 @@ class AuthServiceTest {
                 60,
                 new ObjectMapper());
         refreshTokenRepository = mock(RefreshTokenRepository.class);
-        refreshTokenService = new RefreshTokenService(refreshTokenRepository);
+        refreshTokenService = new RefreshTokenService(refreshTokenRepository, 168);
         authService = new AuthService(usuarioRepository, passwordEncoder, jwtService, refreshTokenService);
     }
 

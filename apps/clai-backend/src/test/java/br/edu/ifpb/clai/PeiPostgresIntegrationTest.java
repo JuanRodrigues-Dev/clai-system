@@ -9,11 +9,14 @@ import br.edu.ifpb.clai.service.PeaDisciplinaService;
 import br.edu.ifpb.clai.service.PeiService;
 import br.edu.ifpb.clai.service.AuthService;
 import br.edu.ifpb.clai.service.RefreshTokenService;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -51,6 +54,7 @@ class PeiPostgresIntegrationTest {
     @Autowired RefreshTokenRepository refreshTokenRepository;
     @Autowired RefreshTokenService refreshTokenService;
     @Autowired AuthService authService;
+    @Value("${clai.refresh-token.expiration-hours}") long refreshTokenExpirationHours;
 
     private Aluno aluno;
     private Disciplina disciplina;
@@ -116,6 +120,7 @@ class PeiPostgresIntegrationTest {
 
     @Test
     void refreshTokenPersistidoEAtualizadoComRotacaoNoPostgres() {
+        Instant inicioEmissao = Instant.now();
         Usuario usuario = usuarioRepository.saveAndFlush(new Usuario("refresh-" + UUID.randomUUID() + "@ifpb.edu.br", "hash"));
         String anterior = refreshTokenService.emitir(usuario);
 
@@ -125,7 +130,9 @@ class PeiPostgresIntegrationTest {
         RefreshToken novo = refreshTokenRepository.findByTokenForUpdate(resposta.refreshToken()).orElseThrow();
         assertThat(novo.isRevogado()).isFalse();
         assertThat(novo.getUsuario().getId()).isEqualTo(usuario.getId());
-        assertThat(novo.getExpiraEm()).isAfter(java.time.Instant.now().plusSeconds(6 * 24 * 60 * 60));
+        Instant fimVerificacao = Instant.now();
+        assertThat(novo.getExpiraEm()).isAfter(inicioEmissao.plus(refreshTokenExpirationHours, ChronoUnit.HOURS));
+        assertThat(novo.getExpiraEm()).isBefore(fimVerificacao.plus(refreshTokenExpirationHours, ChronoUnit.HOURS));
         assertThat(resposta.token()).isNotBlank();
     }
 }
