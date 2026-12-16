@@ -14,6 +14,7 @@ let chamadasLogout = 0
 let sempreUnauthorized = false
 let aoRenovar: (config: InternalAxiosRequestConfig) => Promise<AxiosResponse>
 let statusLogout = 204
+let liberarRespostaAtrasada: (() => void) | undefined
 
 function resposta(
   config: InternalAxiosRequestConfig,
@@ -41,6 +42,25 @@ const adapter: AxiosAdapter = async (config) => {
       expect(JSON.parse(String(config.data))).toEqual({ refreshToken: 'refresh-antigo' })
       if (statusLogout !== 204) erroHttp(config, statusLogout)
       return resposta(config, undefined, 204)
+    case '/recurso-atrasado':
+      if ((config as InternalAxiosRequestConfig & { _retry?: boolean })._retry) {
+        chamadasPrivadas += 1
+        if (!sempreUnauthorized && config.headers.get('Authorization') === 'Bearer access-rotacionado') {
+          return resposta(config, { ok: true })
+        }
+        erroHttp(config, 401)
+      }
+
+      chamadasPrivadas += 1
+      return new Promise<AxiosResponse>((_resolve, reject) => {
+        liberarRespostaAtrasada = () => {
+          try {
+            erroHttp(config, 401)
+          } catch (error) {
+            reject(error)
+          }
+        }
+      })
     default:
       chamadasPrivadas += 1
       if (!sempreUnauthorized && config.headers.get('Authorization') === 'Bearer access-rotacionado') {
@@ -67,6 +87,7 @@ describe('sessão HTTP com Refresh Token Rotation', () => {
     chamadasLogout = 0
     sempreUnauthorized = false
     statusLogout = 204
+    liberarRespostaAtrasada = undefined
     navegarParaLogin.mockReset()
     aoRenovar = async (config) => {
       expect(config.headers.get('X-API-Version')).toBe('1')
@@ -187,5 +208,66 @@ describe('sessão HTTP com Refresh Token Rotation', () => {
     expect(chamadasLogout).toBe(1)
     expect(tokensAtuais()).toEqual({ token: null, refreshToken: null })
     expect(navegarParaLogin).not.toHaveBeenCalled()
+  })
+
+  it('reutiliza o token rotacionado quando uma resposta 401 antiga chega atrasada', async () => {
+    const respostaAtrasada = http.get('/recurso-atrasado')
+
+    await vi.waitFor(() => expect(chamadasPrivadas).toBe(1))
+
+    const requisicaoQueRenova = http.get('/recurso-protegido')
+
+    await vi.waitFor(() => expect(chamadasRefresh).toBe(1))
+
+    const respostaQueRenova = await requisicaoQueRenova
+
+    expect(respostaQueRenova.data).toEqual({ ok: true })
+    expect(chamadasRefresh).toBe(1)
+
+    liberarRespostaAtrasada?.()
+
+    const respostaRecuperada = await respostaAtrasada
+
+    expect(respostaRecuperada.data).toEqual({ ok: true })
+    expect(chamadasRefresh).toBe(1)
+    expect(chamadasPrivadas).toBe(4)
+    expect(tokensAtuais()).toEqual({
+      token: 'access-rotacionado',
+      refreshToken: 'refresh-rotacionado',
+    })
+  })
+
+  it('nao sobrescreve tokens substituidos enquanto a renovacao esta em andamento', async () => {
+    let liberarRefresh: (() => void) | undefined
+
+    aoRenovar = (config) =>
+      new Promise((resolve) => {
+        liberarRefresh = () =>
+          resolve(resposta(config, {
+            token: 'access-rotacionado',
+            refreshToken: 'refresh-rotacionado',
+          }))
+      })
+
+    const requisicao = http.get('/recurso-protegido')
+
+    await vi.waitFor(() => expect(chamadasRefresh).toBe(1))
+
+    localStorageMock.set('token', 'access-outra-sessao')
+    localStorageMock.set('refreshToken', 'refresh-outra-sessao')
+
+    liberarRefresh?.()
+
+    await expect(requisicao).rejects.toMatchObject({
+      response: { status: 401 },
+    })
+
+    expect(tokensAtuais()).toEqual({
+      token: 'access-outra-sessao',
+      refreshToken: 'refresh-outra-sessao',
+    })
+    expect(navegarParaLogin).not.toHaveBeenCalled()
+    expect(chamadasRefresh).toBe(1)
+    expect(chamadasPrivadas).toBe(1)
   })
 })
