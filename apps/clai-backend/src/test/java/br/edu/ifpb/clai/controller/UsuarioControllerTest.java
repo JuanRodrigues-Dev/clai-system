@@ -112,13 +112,14 @@ class UsuarioControllerTest {
                 false,
                 Instant.parse("2026-12-01T15:00:00Z"),
                 List.of("ROLE_PROFESSOR"));
-        when(usuarioService.alterarStatus(eq(2L), eq(false), eq("admin@ifpb.edu.br")))
+        when(usuarioService.alterarStatus(
+                eq(2L), eq(false), eq("admin@ifpb.edu.br"), eq("SenhaCorreta123")))
                 .thenReturn(inativo);
 
         mockMvc.perform(patch("/usuarios/2/status")
                         .header("X-API-Version", "1")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ativo\": false}"))
+                        .content("{\"ativo\": false, \"senha\": \"SenhaCorreta123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.ativo").value(false));
     }

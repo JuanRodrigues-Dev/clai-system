@@ -56,6 +56,6 @@ public class UsuarioController {
             @RequestBody @Valid UsuarioStatusUpdateRequest request,
             Authentication authentication) {
         String emailLogado = authentication != null ? authentication.getName() : null;
-        return ResponseEntity.ok(usuarioService.alterarStatus(id, request.ativo(), emailLogado));
+        return ResponseEntity.ok(usuarioService.alterarStatus(id, request.ativo(), emailLogado, request.senha()));
     }
 }
