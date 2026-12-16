@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import br.edu.ifpb.clai.model.Usuario;
 import br.edu.ifpb.clai.service.JwtService;
+import br.edu.ifpb.clai.service.JwtTestTokenFactory;
 import java.security.Principal;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +19,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@WebMvcTest(controllers = JwtAuthenticationFilterTest.ProtectedTestController.class)
+@WebMvcTest(
+        controllers = JwtAuthenticationFilterTest.ProtectedTestController.class,
+        properties = "clai.jwt.secret=" + JwtTestTokenFactory.TEST_SECRET)
 @Import({SecurityConfig.class, JwtAuthenticationFilterTest.ProtectedTestController.class})
 class JwtAuthenticationFilterTest {
 
@@ -61,6 +64,16 @@ class JwtAuthenticationFilterTest {
     void deveRejeitarCom401RotaProtegidaComTokenBearerInvalido() throws Exception {
         mockMvc.perform(get("/v1/aluno")
                         .header("Authorization", "Bearer token.invalido.adulterado"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deveRejeitarCom401RotaProtegidaComTokenJwtExpirado() throws Exception {
+        String tokenExpirado = JwtTestTokenFactory.tokenAssinado(
+                "admin@ifpb.edu.br", 1_600_000_000L, 1_600_000_900L);
+
+        mockMvc.perform(get("/v1/aluno")
+                        .header("Authorization", "Bearer " + tokenExpirado))
                 .andExpect(status().isUnauthorized());
     }
 

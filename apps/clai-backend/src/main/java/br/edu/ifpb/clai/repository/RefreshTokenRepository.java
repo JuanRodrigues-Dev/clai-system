@@ -15,7 +15,7 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Query("select token from RefreshToken token where token.token = :token")
     Optional<RefreshToken> findByTokenForUpdate(@Param("token") String token);
 
-    @Modifying
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update RefreshToken token set token.revogado = true where token.usuario.id = :usuarioId and token.revogado = false")
     int revogarTodosPorUsuarioId(@Param("usuarioId") Long usuarioId);
 }

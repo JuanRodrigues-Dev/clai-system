@@ -30,7 +30,7 @@ public class JwtService {
 
     public JwtService(
             @Value("${clai.jwt.secret}") String secret,
-            @Value("${clai.jwt.expiration-minutes:60}") long expirationMinutes,
+            @Value("${clai.jwt.expiration-minutes:15}") long expirationMinutes,
             ObjectMapper objectMapper) {
         if (secret == null || secret.isBlank()) {
             throw new IllegalArgumentException("JWT secret não pode ser vazio.");

@@ -14,6 +14,7 @@ import br.edu.ifpb.clai.model.dto.TokenResponse;
 import br.edu.ifpb.clai.repository.UsuarioRepository;
 import br.edu.ifpb.clai.repository.RefreshTokenRepository;
 import br.edu.ifpb.clai.service.AuthService;
+import br.edu.ifpb.clai.service.AuditoriaAutenticacaoService;
 import br.edu.ifpb.clai.service.JwtService;
 import br.edu.ifpb.clai.service.RefreshTokenService;
 import java.lang.reflect.Field;
@@ -50,6 +51,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
+
+    @MockitoBean
+    private AuditoriaAutenticacaoService auditoriaAutenticacaoService;
 
     @Test
     void deveAutenticarComEmailESenhaERetornarTokenJwtValido() throws Exception {
