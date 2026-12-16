@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 
 import br.edu.ifpb.clai.model.Curso;
 import br.edu.ifpb.clai.model.Disciplina;
@@ -38,6 +39,9 @@ class DisciplinaServiceTest {
 
     @Mock
     private CursoRepository cursoRepository;
+
+    @Mock
+    private ConfirmacaoSenhaService confirmacaoSenhaService;
 
     @InjectMocks
     private DisciplinaService disciplinaService;
@@ -221,10 +225,69 @@ class DisciplinaServiceTest {
 
         disciplinaService.atualizarStatus(
             1L,
-            new DisciplinaUpdateStatusRequest(false)
+            new DisciplinaUpdateStatusRequest(false, "SenhaCorreta123")
         );
 
         assertEquals(false, disciplina.isAtivo());
+        verify(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado("SenhaCorreta123");
+        verify(disciplinaRepository).save(disciplina);
+    }
+
+    @Test
+    void naoDeveInativarDisciplinaQuandoSenhaForInvalida() {
+        doThrow(new CredenciaisInvalidasException())
+                .when(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado("SenhaErrada123");
+
+        assertThrows(
+            CredenciaisInvalidasException.class,
+            () -> disciplinaService.atualizarStatus(
+                1L,
+                new DisciplinaUpdateStatusRequest(false, "SenhaErrada123")
+            )
+        );
+
+        verify(disciplinaRepository, never()).findById(1L);
+        verify(disciplinaRepository, never()).save(any(Disciplina.class));
+    }
+
+    @Test
+    void deveExigirSenhaParaInativacaoDeDisciplina() {
+        doThrow(new CredenciaisInvalidasException())
+                .when(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado(null);
+
+        assertThrows(
+            CredenciaisInvalidasException.class,
+            () -> disciplinaService.atualizarStatus(
+                1L,
+                new DisciplinaUpdateStatusRequest(false)
+            )
+        );
+
+        verify(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado(null);
+        verify(disciplinaRepository, never()).findById(1L);
+        verify(disciplinaRepository, never()).save(any(Disciplina.class));
+    }
+
+    @Test
+    void devePermitirReativacaoDeDisciplinaSemSenha() {
+        Disciplina disciplina = disciplina();
+        disciplina.setAtivo(false);
+
+        when(disciplinaRepository.findById(1L))
+                .thenReturn(Optional.of(disciplina));
+
+        disciplinaService.atualizarStatus(
+            1L,
+            new DisciplinaUpdateStatusRequest(true)
+        );
+
+        assertEquals(true, disciplina.isAtivo());
+        verify(confirmacaoSenhaService, never())
+                .validarSenhaUsuarioAutenticado(any());
         verify(disciplinaRepository).save(disciplina);
     }
 
