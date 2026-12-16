@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doThrow;
 
 import br.edu.ifpb.clai.model.Curso;
 import br.edu.ifpb.clai.model.dto.CursoRequest;
@@ -33,6 +34,9 @@ class CursoServiceTest {
 
     @Mock
     private CursoRepository cursoRepository;
+
+    @Mock
+    private ConfirmacaoSenhaService confirmacaoSenhaService;
 
     @InjectMocks
     private CursoService cursoService;
@@ -176,10 +180,69 @@ class CursoServiceTest {
 
         cursoService.atualizarStatus(
             1L,
-            new CursoUpdateStatusRequest(false)
+            new CursoUpdateStatusRequest(false, "SenhaCorreta123")
         );
 
         assertEquals(false, curso.isAtivo());
+        verify(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado("SenhaCorreta123");
+        verify(cursoRepository).save(curso);
+    }
+
+    @Test
+    void naoDeveInativarCursoQuandoSenhaForInvalida() {
+        doThrow(new CredenciaisInvalidasException())
+                .when(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado("SenhaErrada123");
+
+        assertThrows(
+            CredenciaisInvalidasException.class,
+            () -> cursoService.atualizarStatus(
+                1L,
+                new CursoUpdateStatusRequest(false, "SenhaErrada123")
+            )
+        );
+
+        verify(cursoRepository, never()).findById(1L);
+        verify(cursoRepository, never()).save(any(Curso.class));
+    }
+
+    @Test
+    void deveExigirSenhaParaInativacaoDeCurso() {
+        doThrow(new CredenciaisInvalidasException())
+                .when(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado(null);
+
+        assertThrows(
+            CredenciaisInvalidasException.class,
+            () -> cursoService.atualizarStatus(
+                1L,
+                new CursoUpdateStatusRequest(false)
+            )
+        );
+
+        verify(confirmacaoSenhaService)
+                .validarSenhaUsuarioAutenticado(null);
+        verify(cursoRepository, never()).findById(1L);
+        verify(cursoRepository, never()).save(any(Curso.class));
+    }
+
+    @Test
+    void devePermitirReativacaoDeCursoSemSenha() {
+        Curso curso = curso();
+        curso.setAtivo(false);
+
+        when(cursoRepository.findById(1L))
+                .thenReturn(Optional.of(curso));
+
+        cursoService.atualizarStatus(
+            1L,
+            new CursoUpdateStatusRequest(true)
+        );
+
+        assertEquals(true, curso.isAtivo());
+        verify(confirmacaoSenhaService, never())
+                .validarSenhaUsuarioAutenticado(any());
         verify(cursoRepository).save(curso);
     }
 

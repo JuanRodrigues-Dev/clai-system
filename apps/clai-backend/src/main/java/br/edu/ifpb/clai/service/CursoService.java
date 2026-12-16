@@ -23,9 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class CursoService {
 
     private final CursoRepository cursoRepository;
+    private final ConfirmacaoSenhaService confirmacaoSenhaService;
 
-    public CursoService(CursoRepository cursoRepository) {
+    public CursoService(
+            CursoRepository cursoRepository,
+            ConfirmacaoSenhaService confirmacaoSenhaService) {
         this.cursoRepository = cursoRepository;
+        this.confirmacaoSenhaService = confirmacaoSenhaService;
     }
 
     @Auditar(recurso = "CURSO", acao = "CRIACAO")
@@ -106,6 +110,10 @@ public class CursoService {
     @Auditar(recurso = "CURSO", acao = "ATUALIZACAO")
     @Transactional
     public void atualizarStatus(Long id, CursoUpdateStatusRequest request) {
+        if (!request.ativo()) {
+            confirmacaoSenhaService.validarSenhaUsuarioAutenticado(request.senha());
+        }
+
         Curso curso = cursoRepository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException(
                 "Curso não encontrado."
