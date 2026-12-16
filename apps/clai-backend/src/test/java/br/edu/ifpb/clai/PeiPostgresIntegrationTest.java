@@ -199,4 +199,66 @@ class PeiPostgresIntegrationTest {
         assertThat(evento.getRecurso()).isEqualTo("AUTENTICACAO");
         assertThat(evento.getDetalhes()).isEqualTo("resultado=FALHA");
     }
+
+    @Test
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.NOT_SUPPORTED)
+    void requisicoesConcorrentesComMesmoRefreshTokenRevogamNovaSessao() throws Exception {
+        Usuario usuario = usuarioRepository.saveAndFlush(
+                new Usuario("concorrencia-" + UUID.randomUUID() + "@ifpb.edu.br", "hash"));
+
+        String tokenOriginal = refreshTokenService.emitir(usuario);
+
+        java.util.concurrent.ExecutorService executor =
+                java.util.concurrent.Executors.newFixedThreadPool(2);
+        java.util.concurrent.CountDownLatch prontas =
+                new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch iniciar =
+                new java.util.concurrent.CountDownLatch(1);
+
+        java.util.concurrent.Callable<Object> requisicao = () -> {
+            prontas.countDown();
+            iniciar.await();
+
+            try {
+                return authService.renovar(new RefreshTokenRequest(tokenOriginal));
+            } catch (br.edu.ifpb.clai.service.CredenciaisInvalidasException ex) {
+                return ex;
+            }
+        };
+
+        try {
+            java.util.concurrent.Future<Object> primeira = executor.submit(requisicao);
+            java.util.concurrent.Future<Object> segunda = executor.submit(requisicao);
+
+            assertThat(prontas.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            iniciar.countDown();
+
+            Object resultado1 = primeira.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            Object resultado2 = segunda.get(30, java.util.concurrent.TimeUnit.SECONDS);
+
+            assertThat(resultado1 instanceof TokenResponse)
+                    .isNotEqualTo(resultado2 instanceof TokenResponse);
+
+            TokenResponse respostaSucesso = resultado1 instanceof TokenResponse
+                    ? (TokenResponse) resultado1
+                    : (TokenResponse) resultado2;
+
+            Boolean tokenOriginalRevogado = new TransactionTemplate(transactionManager)
+                    .execute(status -> refreshTokenRepository
+                            .findByTokenForUpdate(tokenOriginal)
+                            .orElseThrow()
+                            .isRevogado());
+
+            Boolean novoTokenRevogado = new TransactionTemplate(transactionManager)
+                    .execute(status -> refreshTokenRepository
+                            .findByTokenForUpdate(respostaSucesso.refreshToken())
+                            .orElseThrow()
+                            .isRevogado());
+
+            assertThat(tokenOriginalRevogado).isTrue();
+            assertThat(novoTokenRevogado).isTrue();
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 }
