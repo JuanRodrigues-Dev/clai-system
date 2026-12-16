@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { BookOpen, GraduationCap, LoaderCircle, Plus } from 'lucide-react'
 import { extrairMensagemErro } from '../../api/http'
 import { Mensagem } from '../../shared/feedback/Mensagem'
+import { ConfirmarSenhaModal } from '../../shared/ConfirmarSenhaModal'
 import { useToast } from '../../shared/feedback/useToast'
 import { Paginacao } from '../../shared/Paginacao'
 import type { Curso, Disciplina, NivelCurso } from '../../types/academico'
@@ -26,12 +27,19 @@ const OPCOES_NIVEL: { valor: NivelCurso; rotulo: string }[] = [
   { valor: 'TECNICO_SUBSEQUENTE', rotulo: 'Técnico Subsequente' },
 ]
 
+type AcaoPendente =
+  | { tipo: 'curso'; curso: Curso }
+  | { tipo: 'disciplina'; disciplina: Disciplina }
+  | null
 function formatarNivel(nivel: string): string {
   return OPCOES_NIVEL.find((o) => o.valor === nivel)?.rotulo ?? nivel
 }
 
 export default function InformacoesAcademicasPage() {
   const { mostrarSucesso } = useToast()
+  const [acaoPendente, setAcaoPendente] = useState<AcaoPendente>(null)
+  const [confirmacaoCarregando, setConfirmacaoCarregando] = useState(false)
+  const [erroConfirmacao, setErroConfirmacao] = useState<string | null>(null)
 
   // Estado de Cursos
   const [cursos, setCursos] = useState<Curso[]>([])
@@ -180,20 +188,25 @@ export default function InformacoesAcademicasPage() {
     }
   }
 
-  async function handleAlternarStatusCurso(curso: Curso) {
-    const novoStatus = !curso.ativo
-    const acao = novoStatus ? 'reativar' : 'inativar'
-    if (!window.confirm(`Deseja realmente ${acao} o curso "${curso.nome}"?`)) return
-
-    try {
-      await alterarStatusCurso(curso.id, novoStatus)
-      mostrarSucesso(`Curso ${novoStatus ? 'reativado' : 'inativado'} com sucesso.`)
-      await Promise.all([carregarCursos(), carregarCursosParaSelect()])
-    } catch (error) {
-      setErroListaCursos(extrairMensagemErro(error, `Não foi possível ${acao} o curso.`))
+  function handleAlternarStatusCurso(curso: Curso) {
+    if (curso.ativo) {
+      setErroConfirmacao(null)
+      setAcaoPendente({ tipo: 'curso', curso })
+      return
     }
-  }
 
+    if (!window.confirm(`Deseja realmente reativar o curso "${curso.nome}"?`)) return
+
+    void (async () => {
+      try {
+        await alterarStatusCurso(curso.id, true)
+        mostrarSucesso('Curso reativado com sucesso.')
+        await Promise.all([carregarCursos(), carregarCursosParaSelect()])
+      } catch (error) {
+        setErroListaCursos(extrairMensagemErro(error, 'Não foi possível reativar o curso.'))
+      }
+    })()
+  }
   // Handlers de Disciplina
   function iniciarEdicaoDisciplina(disciplina: Disciplina) {
     setDisciplinaEditando(disciplina)
@@ -274,20 +287,58 @@ export default function InformacoesAcademicasPage() {
     }
   }
 
-  async function handleAlternarStatusDisciplina(disciplina: Disciplina) {
-    const novoStatus = !disciplina.ativo
-    const acao = novoStatus ? 'reativar' : 'inativar'
-    if (!window.confirm(`Deseja realmente ${acao} a disciplina "${disciplina.nome}"?`)) return
-
-    try {
-      await alterarStatusDisciplina(disciplina.id, novoStatus)
-      mostrarSucesso(`Disciplina ${novoStatus ? 'reativada' : 'inativada'} com sucesso.`)
-      await carregarDisciplinas()
-    } catch (error) {
-      setErroListaDisciplinas(extrairMensagemErro(error, `Não foi possível ${acao} a disciplina.`))
+  function handleAlternarStatusDisciplina(disciplina: Disciplina) {
+    if (disciplina.ativo) {
+      setErroConfirmacao(null)
+      setAcaoPendente({ tipo: 'disciplina', disciplina })
+      return
     }
+
+    if (!window.confirm(`Deseja realmente reativar a disciplina "${disciplina.nome}"?`)) return
+
+    void (async () => {
+      try {
+        await alterarStatusDisciplina(disciplina.id, true)
+        mostrarSucesso('Disciplina reativada com sucesso.')
+        await carregarDisciplinas()
+      } catch (error) {
+        setErroListaDisciplinas(extrairMensagemErro(error, 'Não foi possível reativar a disciplina.'))
+      }
+    })()
   }
 
+  function fecharConfirmacao() {
+    if (confirmacaoCarregando) return
+    setAcaoPendente(null)
+    setErroConfirmacao(null)
+  }
+
+  async function confirmarInativacao(senha: string) {
+    if (!acaoPendente) return
+
+    setConfirmacaoCarregando(true)
+    setErroConfirmacao(null)
+
+    try {
+      if (acaoPendente.tipo === 'curso') {
+        await alterarStatusCurso(acaoPendente.curso.id, false, senha)
+        mostrarSucesso('Curso inativado com sucesso.')
+        setAcaoPendente(null)
+        await Promise.all([carregarCursos(), carregarCursosParaSelect()])
+      } else {
+        await alterarStatusDisciplina(acaoPendente.disciplina.id, false, senha)
+        mostrarSucesso('Disciplina inativada com sucesso.')
+        setAcaoPendente(null)
+        await carregarDisciplinas()
+      }
+    } catch (error) {
+      setErroConfirmacao(
+        extrairMensagemErro(error, 'Não foi possível confirmar a inativação. Verifique sua senha e tente novamente.'),
+      )
+    } finally {
+      setConfirmacaoCarregando(false)
+    }
+  }
   return (
     <div className="space-y-8">
       {/* Seção de Gerenciamento de Cursos */}
@@ -767,6 +818,25 @@ export default function InformacoesAcademicasPage() {
           )}
         </div>
       </section>
+      <ConfirmarSenhaModal
+        aberto={Boolean(acaoPendente)}
+        titulo={
+          acaoPendente?.tipo === 'curso'
+            ? 'Confirmar inativação de curso'
+            : 'Confirmar inativação de disciplina'
+        }
+        descricao={
+          acaoPendente?.tipo === 'curso'
+            ? `Informe sua senha para inativar o curso "${acaoPendente.curso.nome}".`
+            : acaoPendente?.tipo === 'disciplina'
+              ? `Informe sua senha para inativar a disciplina "${acaoPendente.disciplina.nome}".`
+              : undefined
+        }
+        carregando={confirmacaoCarregando}
+        erro={erroConfirmacao}
+        onConfirmar={confirmarInativacao}
+        onFechar={fecharConfirmacao}
+      />
     </div>
   )
 }

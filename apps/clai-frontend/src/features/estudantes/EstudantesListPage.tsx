@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import type { Estudante } from '../../types/estudante'
 import { inativarEstudante, listarCursosAtivos, listarEstudantes } from './estudanteService'
 import type { Curso } from './estudanteService'
+import { ConfirmarSenhaModal } from '../../shared/ConfirmarSenhaModal'
  
 const OPCOES_TAMANHO_PAGINA = [5, 10, 20]
  
@@ -46,6 +47,9 @@ export default function EstudantesListPage() {
   const [status, setStatus] = useState<Status>('carregando')
   const [paginaAtual, setPagina] = useState(1)
   const [tamanhoPagina, setTamanhoPagina] = useState(20)
+  const [estudanteParaInativar, setEstudanteParaInativar] = useState<Estudante | null>(null)
+  const [inativacaoCarregando, setInativacaoCarregando] = useState(false)
+  const [erroInativacao, setErroInativacao] = useState<string | null>(null)
 
   useEffect(() => {
     listarCursosAtivos().then(setCursos).catch(() => setCursos([]))
@@ -73,13 +77,31 @@ export default function EstudantesListPage() {
 
   const possuiFiltroAtivo = Boolean(busca.trim() || cursoFiltro)
 
-  async function handleInativar(estudante: Estudante) {
-    if (!window.confirm(`Deseja realmente inativar o estudante ${estudante.nome}?`)) return
+  function handleInativar(estudante: Estudante) {
+    setErroInativacao(null)
+    setEstudanteParaInativar(estudante)
+  }
+
+  const handleFecharModalInativacao = useCallback(() => {
+    if (inativacaoCarregando) return
+    setEstudanteParaInativar(null)
+    setErroInativacao(null)
+  }, [inativacaoCarregando])
+
+  async function handleConfirmarInativacao(senha: string) {
+    if (!estudanteParaInativar) return
+
+    setInativacaoCarregando(true)
+    setErroInativacao(null)
+
     try {
-      await inativarEstudante(estudante.matricula)
+      await inativarEstudante(estudanteParaInativar.matricula, senha)
+      setEstudanteParaInativar(null)
       await carregar()
     } catch {
-      setStatus('erro')
+      setErroInativacao('Nao foi possivel inativar o estudante. Verifique sua senha e tente novamente.')
+    } finally {
+      setInativacaoCarregando(false)
     }
   }
  
@@ -287,6 +309,15 @@ export default function EstudantesListPage() {
           </>
         )}
       </div>
+      <ConfirmarSenhaModal
+        aberto={Boolean(estudanteParaInativar)}
+        titulo="Confirmar inativacao de estudante"
+        descricao={estudanteParaInativar ? 'Informe sua senha para confirmar a inativacao.' : undefined}
+        carregando={inativacaoCarregando}
+        erro={erroInativacao}
+        onConfirmar={handleConfirmarInativacao}
+        onFechar={handleFecharModalInativacao}
+      />
     </>
   )
 }
