@@ -97,8 +97,15 @@ export async function atualizarCurso(id: number | string, payload: CursoPayload)
   }
 }
 
-export async function alterarStatusCurso(id: number | string, ativo: boolean): Promise<void> {
-  await http.patch(`/cursos/${encodeURIComponent(String(id))}`, { ativo })
+export async function alterarStatusCurso(
+  id: number | string,
+  ativo: boolean,
+  senha?: string,
+): Promise<void> {
+  await http.patch(`/cursos/${encodeURIComponent(String(id))}`, {
+    ativo,
+    ...(senha !== undefined ? { senha } : {}),
+  })
 }
 
 export async function listarDisciplinas(cursoId?: number | string): Promise<Disciplina[]> {
@@ -155,6 +162,13 @@ export async function atualizarDisciplina(
   }
 }
 
-export async function alterarStatusDisciplina(id: number | string, ativo: boolean): Promise<void> {
-  await http.patch(`/disciplinas/${encodeURIComponent(String(id))}`, { ativo })
+export async function alterarStatusDisciplina(
+  id: number | string,
+  ativo: boolean,
+  senha?: string,
+): Promise<void> {
+  await http.patch(`/disciplinas/${encodeURIComponent(String(id))}`, {
+    ativo,
+    ...(senha !== undefined ? { senha } : {}),
+  })
 }
