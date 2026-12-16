@@ -25,12 +25,15 @@ public class DisciplinaService {
 
     private final DisciplinaRepository disciplinaRepository;
     private final CursoRepository cursoRepository;
+    private final ConfirmacaoSenhaService confirmacaoSenhaService;
 
     public DisciplinaService(
             DisciplinaRepository disciplinaRepository,
-            CursoRepository cursoRepository) {
+            CursoRepository cursoRepository,
+            ConfirmacaoSenhaService confirmacaoSenhaService) {
         this.disciplinaRepository = disciplinaRepository;
         this.cursoRepository = cursoRepository;
+        this.confirmacaoSenhaService = confirmacaoSenhaService;
     }
 
     @Auditar(recurso = "DISCIPLINA", acao = "CRIACAO")
@@ -145,6 +148,10 @@ public class DisciplinaService {
     public void atualizarStatus(
             Long id,
             DisciplinaUpdateStatusRequest request) {
+
+        if (!request.ativo()) {
+            confirmacaoSenhaService.validarSenhaUsuarioAutenticado(request.senha());
+        }
 
         Disciplina disciplina = disciplinaRepository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException(

@@ -4,5 +4,10 @@ import jakarta.validation.constraints.NotNull;
 
 public record UsuarioStatusUpdateRequest(
         @NotNull(message = "O status ativo/inativo é obrigatório")
-        Boolean ativo
-) {}
+        Boolean ativo,
+        String senha
+) {
+    public UsuarioStatusUpdateRequest(Boolean ativo) {
+        this(ativo, null);
+    }
+}

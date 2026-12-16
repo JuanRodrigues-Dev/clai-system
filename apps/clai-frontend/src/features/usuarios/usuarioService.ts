@@ -70,8 +70,11 @@ export const usuarioService = {
     return response.data;
   },
 
-  async alterarStatus(id: number, ativo: boolean): Promise<UsuarioGestao> {
-    const response = await http.patch<UsuarioGestao>(`/usuarios/${id}/status`, { ativo });
+  async alterarStatus(id: number, ativo: boolean, senha?: string): Promise<UsuarioGestao> {
+    const response = await http.patch<UsuarioGestao>(`/usuarios/${id}/status`, {
+      ativo,
+      ...(senha !== undefined ? { senha } : {}),
+    });
     return response.data;
   },
 };

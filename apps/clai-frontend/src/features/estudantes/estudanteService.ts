@@ -77,8 +77,8 @@ export async function atualizarEstudante(matricula: string, payload: AtualizarEs
   return response.data
 }
 
-export async function inativarEstudante(matricula: string): Promise<void> {
-  await http.patch(`/alunos/${encodeURIComponent(matricula)}`, { ativo: false })
+export async function inativarEstudante(matricula: string, senha: string): Promise<void> {
+  await http.patch(`/alunos/${encodeURIComponent(matricula)}`, { ativo: false, senha })
 }
 
 export async function listarCursosAtivos(): Promise<Curso[]> {

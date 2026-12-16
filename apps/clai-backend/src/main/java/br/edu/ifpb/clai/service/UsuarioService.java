@@ -26,16 +26,19 @@ public class UsuarioService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenService refreshTokenService;
+    private final ConfirmacaoSenhaService confirmacaoSenhaService;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
-            RefreshTokenService refreshTokenService) {
+            RefreshTokenService refreshTokenService,
+            ConfirmacaoSenhaService confirmacaoSenhaService) {
         this.usuarioRepository = usuarioRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenService = refreshTokenService;
+        this.confirmacaoSenhaService = confirmacaoSenhaService;
     }
 
     @Auditar(recurso = "USUARIO", acao = "LEITURA")
@@ -73,12 +76,20 @@ public class UsuarioService {
 
     @Auditar(recurso = "USUARIO", acao = "ATUALIZACAO")
     @Transactional
-    public UsuarioGestaoResponse alterarStatus(Long id, boolean ativo, String emailUsuarioLogado) {
+    public UsuarioGestaoResponse alterarStatus(
+            Long id,
+            boolean ativo,
+            String emailUsuarioLogado,
+            String senha) {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
         if (!ativo && emailUsuarioLogado != null && usuario.getEmail().equalsIgnoreCase(emailUsuarioLogado.trim())) {
             throw new RegraDeNegocioException("Você não pode inativar a sua própria conta de administrador.");
+        }
+
+        if (!ativo) {
+            confirmacaoSenhaService.validarSenhaUsuarioAutenticado(senha);
         }
 
         usuario.setAtivo(ativo);

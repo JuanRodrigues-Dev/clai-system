@@ -14,6 +14,7 @@ import { usuarioService, type UsuarioGestao } from './usuarioService';
 import { TODAS_ROLES, formatarNomeRole } from '../../shared/roleLabels';
 import { extractErrorMessage } from '../../shared/errorHelper';
 import { Paginacao } from '../../shared/Paginacao';
+import { ConfirmarSenhaModal } from '../../shared/ConfirmarSenhaModal';
 
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<UsuarioGestao[]>([]);
@@ -24,6 +25,10 @@ export default function UsuariosPage() {
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [sucesso, setSucesso] = useState<string | null>(null);
+
+  const [usuarioParaInativar, setUsuarioParaInativar] = useState<UsuarioGestao | null>(null);
+  const [confirmacaoCarregando, setConfirmacaoCarregando] = useState(false);
+  const [erroConfirmacao, setErroConfirmacao] = useState<string | null>(null);
 
   const [exibirForm, setExibirForm] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -94,16 +99,51 @@ export default function UsuariosPage() {
   async function handleAlternarStatus(usuario: UsuarioGestao) {
     setErro(null);
     setSucesso(null);
+
+    if (usuario.ativo) {
+      setErroConfirmacao(null);
+      setUsuarioParaInativar(usuario);
+      return;
+    }
+
     try {
-      const atualizado = await usuarioService.alterarStatus(usuario.id, !usuario.ativo);
+      const atualizado = await usuarioService.alterarStatus(usuario.id, true);
       setUsuarios((prev) => prev.map((u) => (u.id === atualizado.id ? atualizado : u)));
-      setSucesso(
-        atualizado.ativo
-          ? `Conta ${atualizado.email} reativada com sucesso.`
-          : `Conta ${atualizado.email} inativada com sucesso.`,
-      );
+      setSucesso(`Conta ${atualizado.email} reativada com sucesso.`);
     } catch (err) {
-      setErro(extractErrorMessage(err, 'Não foi possível alterar o status do usuário.'));
+      setErro(extractErrorMessage(err, 'Nao foi possivel alterar o status do usuario.'));
+    }
+  }
+
+  function fecharConfirmacao() {
+    if (confirmacaoCarregando) return;
+
+    setUsuarioParaInativar(null);
+    setErroConfirmacao(null);
+  }
+
+  async function handleConfirmarInativacao(senhaConfirmacao: string) {
+    if (!usuarioParaInativar) return;
+
+    setConfirmacaoCarregando(true);
+    setErroConfirmacao(null);
+
+    try {
+      const atualizado = await usuarioService.alterarStatus(
+        usuarioParaInativar.id,
+        false,
+        senhaConfirmacao,
+      );
+
+      setUsuarios((prev) => prev.map((u) => (u.id === atualizado.id ? atualizado : u)));
+      setSucesso(`Conta ${atualizado.email} inativada com sucesso.`);
+      setUsuarioParaInativar(null);
+    } catch (err) {
+      setErroConfirmacao(
+        extractErrorMessage(err, 'Nao foi possivel inativar o usuario.'),
+      );
+    } finally {
+      setConfirmacaoCarregando(false);
     }
   }
 
@@ -367,6 +407,19 @@ export default function UsuariosPage() {
           />
         </section>
       )}
+      <ConfirmarSenhaModal
+        aberto={usuarioParaInativar !== null}
+        titulo="Confirmar inativacao de usuario"
+        descricao={
+          usuarioParaInativar
+            ? `Informe sua senha para inativar a conta de ${usuarioParaInativar.email}.`
+            : undefined
+        }
+        carregando={confirmacaoCarregando}
+        erro={erroConfirmacao}
+        onConfirmar={handleConfirmarInativacao}
+        onFechar={fecharConfirmacao}
+      />
     </div>
   );
 }
