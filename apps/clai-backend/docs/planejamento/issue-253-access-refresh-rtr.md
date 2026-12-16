@@ -1,63 +1,98 @@
-# Issue #253 — Planejamento de Access Token e Refresh Token Rotation
+# Issue #253 — Access Token e Refresh Token Rotation
 
-**Status:** decisões planejadas; implementação pendente.  
+**Status:** implementação concluída e validada nos escopos documentados abaixo.
+**Data da atualização:** 2026-12-16
 **Issue:** #253 — Refinar e evidenciar estratégia Access Token + Refresh Token Rotation (RTR)
 
-Este documento registra o comportamento pretendido para a Issue #253. Os itens abaixo são decisões de planejamento e não afirmam que já estejam implementados. O estado atual deve ser conferido no código; as decisões só passam a descrever o sistema após a implementação correspondente e sua validação.
+Este documento registra os requisitos e o comportamento implementado. As decisões arquiteturais consolidadas estão no ADR 0006.
 
 ## Objetivos
 
-- Reduzir o prazo padrão do Access Token para 15 minutos sem alterar o contrato existente de autenticação.
+- Reduzir o prazo padrão do Access Token para 15 minutos.
 - Tornar configurável, em horas, a duração do Refresh Token.
-- Detectar reutilização de um Refresh Token já revogado e revogar os Refresh Tokens ativos do usuário associado.
-- Registrar eventos de autenticação sem expor tokens ou outras credenciais.
-- Manter respostas HTTP genéricas para falhas de autenticação.
+- Detectar reutilização de Refresh Token revogado e revogar os tokens ativos do usuário associado.
+- Registrar eventos de autenticação sem expor credenciais.
+- Preservar respostas HTTP genéricas para falhas de autenticação.
+- Validar a rotação concorrente no PostgreSQL e o comportamento do frontend diante de respostas 401.
 
-## Decisões planejadas
+## Implementação concluída
 
 ### Access Token
 
-- O prazo padrão planejado é **15 minutos**.
-- A configuração atual por `JWT_EXPIRATION_MINUTES` será preservada para permitir sobrescrita por ambiente.
-- O formato JWT, a assinatura, as claims, os endpoints e o contrato de resposta `{ token, refreshToken }` devem permanecer compatíveis.
-- O novo prazo se aplica a Access Tokens emitidos após a alteração. Tokens já emitidos conservam a expiração incluída na claim `exp`.
+- Prazo padrão de 15 minutos.
+- Configuração por `JWT_EXPIRATION_MINUTES`.
+- Tokens já emitidos conservam a expiração registrada na claim `exp`.
+- Formato JWT e contrato de autenticação preservados.
 
 ### Refresh Token
 
-- A duração será configurável em horas pela variável de ambiente **`REFRESH_TOKEN_EXPIRATION_HOURS`**.
-- O valor padrão planejado é **168 horas**, equivalente aos sete dias atualmente usados no código.
-- O valor deve ser positivo. Tokens já persistidos mantêm o instante `expira_em` gravado; a nova configuração afeta emissões futuras.
-- Na rotação normal, um Refresh Token válido é consumido/revogado e um novo par — Access Token e Refresh Token — é emitido. O contrato dos endpoints atuais deve ser preservado.
+- Configuração por `REFRESH_TOKEN_EXPIRATION_HOURS`.
+- Valor padrão de 168 horas.
+- Valores iguais ou inferiores a zero são rejeitados.
+- A validade é calculada na emissão; tokens persistidos mantêm o `expira_em` original.
+- A rotação válida revoga o token anterior e emite um novo par.
 
 ### Reutilização e revogação
 
-- Um Refresh Token conhecido e marcado como revogado, quando reapresentado ao endpoint de renovação, será tratado internamente como reutilização detectada.
-- A detecção será feita consultando o registro sob o bloqueio pessimista já usado na rotação. Tokens desconhecidos e expirados continuarão sendo rejeitados, mas não devem ser confundidos internamente com reutilização de token conhecido revogado.
-- Após a detecção, serão revogados todos os Refresh Tokens ainda ativos do usuário associado, aproveitando o método existente `RefreshTokenService.revogarTodosDoUsuario` e a consulta de repositório correspondente.
-- O escopo planejado é o usuário inteiro. O modelo atual não identifica famílias ou sessões independentes; portanto, esta decisão não promete revogação seletiva por dispositivo ou família.
-- A transação deve confirmar a revogação mesmo quando o fluxo termina em erro de autenticação. A implementação deverá tratar explicitamente o rollback transacional para que a ação de segurança não seja desfeita ao produzir a resposta 401.
+- A consulta do token para rotação utiliza bloqueio pessimista.
+- Tokens desconhecidos ou expirados são tratados como inválidos.
+- Tokens conhecidos e já revogados são classificados internamente como reutilizados.
+- A reutilização provoca a revogação dos Refresh Tokens ativos do usuário associado.
+- A operação de renovação utiliza `noRollbackFor = CredenciaisInvalidasException.class` para preservar a revogação mesmo quando retorna falha de autenticação.
+- A resposta externa permanece genérica, com HTTP 401.
+- O escopo da revogação é o usuário inteiro, não uma família ou dispositivo individual.
 
-### Auditoria e respostas HTTP
+### Auditoria
 
-- Eventos relevantes de autenticação — incluindo sucesso/falha de login, renovação, logout e reutilização detectada — devem ser registrados sem Access Token, Refresh Token, senha, hash de token, cabeçalho Authorization ou corpo de credenciais.
-- Os metadados do evento devem ser limitados ao necessário e não incluir credenciais em detalhes, mensagens ou logs.
-- A detecção de reutilização não será revelada ao cliente: falhas de autenticação devem manter resposta HTTP **401 genérica**, compatível com o tratamento atual de credenciais inválidas.
-- A persistência da auditoria de reutilização deve ser independente do rollback da renovação, seguindo o mecanismo transacional isolado existente para auditoria quando aplicável.
+- Eventos tipados para login, renovação, logout e reutilização detectada.
+- A auditoria reutiliza a infraestrutura existente e sua transação isolada.
+- Não são registrados tokens, senhas, hashes de tokens ou cabeçalhos Authorization.
+- Falhas na gravação da auditoria não devem expor dados de autenticação.
 
-## Compatibilidade e limites
+### Frontend
 
-- Não está planejada alteração do formato dos endpoints de login, refresh e logout nem do armazenamento de tokens no frontend nesta issue.
-- A diminuição do Access Token implica renovações mais frequentes; o cliente já possui fluxo de renovação ao receber 401 e deverá permanecer compatível.
-- Duas renovações concorrentes usando o mesmo Refresh Token podem ser indistinguíveis de reutilização: após a primeira rotação, a segunda chamada pode encontrar o token revogado e disparar revogação dos tokens ativos do usuário. A validação com PostgreSQL deverá evidenciar esse comportamento. Qualquer período de tolerância exigiria decisão adicional.
-- Esta etapa documental não altera código, configuração, schema ou dados. Não se presume nova migração: o schema existente já armazena `expira_em` e estado de revogação por token. Mudanças futuras no schema deverão ter justificativa técnica própria.
+- O interceptor HTTP compartilha uma única renovação em andamento entre requisições simultâneas.
+- Requisições que recebem 401 atrasado podem reutilizar o Access Token já rotacionado.
+- O frontend verifica se o par de tokens armazenado ainda corresponde à sessão que iniciou a renovação antes de persistir a resposta.
+- Respostas de renovação inválidas são rejeitadas.
+- Falhas de rede ou HTTP 5xx na renovação não limpam automaticamente a sessão local.
+- Falha 401 no endpoint de renovação limpa a sessão local e redireciona para login.
 
-## Critérios de validação planejados
+## Validações realizadas
 
-- Confirmar que o Access Token emitido recebe expiração de 15 minutos por padrão e respeita `JWT_EXPIRATION_MINUTES` quando configurada.
-- Confirmar que a expiração de Refresh Token usa `REFRESH_TOKEN_EXPIRATION_HOURS`, com default 168, e que o valor é aplicado a novas emissões.
-- Confirmar que uma rotação válida revoga normalmente o token anterior e emite um novo par.
-- Confirmar que, após a detecção de reutilização de token revogado, a revogação dos Refresh Tokens ativos do usuário persiste mesmo quando a resposta HTTP é 401.
-- Confirmar que tokens desconhecidos ou expirados continuam rejeitados e não são classificados como reutilização de token revogado.
-- Confirmar respostas HTTP genéricas e ausência de credenciais nos eventos de auditoria/logs.
-- Validar concorrência e persistência com PostgreSQL real, além de testes unitários e de controller.
+### Backend
 
+- Testes de `AuthServiceTest`, `RefreshTokenServiceTest` e `PeiPostgresIntegrationTest` executados com sucesso.
+- Teste de concorrência da rotação executado com PostgreSQL via Testcontainers.
+- Cenário concorrente: uma requisição realiza a rotação; a segunda encontra o token revogado, provoca revogação dos tokens ativos e recebe 401.
+- Persistência da revogação validada no cenário de falha de autenticação.
+
+### Frontend
+
+- `npm.cmd test`: 14 testes aprovados em 2 arquivos.
+- `npm.cmd run build`: concluído com sucesso.
+- `npm.cmd run lint`: 0 erros e 20 avisos preexistentes em outros componentes.
+
+### Cobertura de concorrência no frontend
+
+- Resposta 401 antiga recebida após outra requisição concluir a rotação: reutilização do token atualizado sem nova chamada de refresh.
+- Substituição externa dos tokens durante uma renovação pendente: a resposta antiga não sobrescreve o novo par armazenado.
+
+## Limites e decisões
+
+- Não foi criada nova migration: a estrutura existente já armazena expiração e estado de revogação.
+- Não foi alterado o contrato dos endpoints de autenticação.
+- Não foi introduzido BFF nem armazenamento HttpOnly nesta issue.
+- A concorrência com o mesmo Refresh Token não possui período de tolerância. Uma segunda requisição pode ser interpretada como reutilização e revogar os tokens ativos do usuário.
+- O armazenamento em `localStorage` permanece como decisão arquitetural atual, com eventual reavaliação futura caso a aplicação adote BFF ou domínio único institucional.
+
+## Histórico de commits
+
+1. `cff5b36` — planejamento da estratégia RTR.
+2. `b4cb41d` — teste de expiração do Access Token JWT.
+3. `17c4ea9` — prazo padrão do Access Token em 15 minutos.
+4. `ea9a6d1` — validade configurável do Refresh Token.
+5. `90efa43` — auditoria de eventos de autenticação.
+6. `5646e25` — revogação de sessões ao reutilizar Refresh Token.
+7. `7aa8409` — teste de concorrência da rotação no backend.
+8. `44aae1d` — cobertura de concorrência da renovação no frontend.
